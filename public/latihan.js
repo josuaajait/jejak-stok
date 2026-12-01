@@ -1,5 +1,5 @@
 // Layar Latihan (P7). Server menghitung kunci jawaban dengan mesin alokasi yang sama dengan kasir.
-import { $, esc, ikon, pasangIkon, api, tampilPesan, pasangAppbar } from './umum.js';
+import { $, esc, ikon, pasangIkon, api, tampilPesan, pasangAppbar, htmlKotak, munculkan } from './umum.js';
 
 const st = { latihan: null, rincian: [] };
 const label = (satuan) => (satuan === 'strip' ? 'strip' : 'butir');
@@ -42,6 +42,8 @@ function tampilLatihan(l) {
     <span class="badge">${ikon('copy')}${esc(l.produk.nama)} · ${l.produk.stripPerKotak}×${l.produk.butirPerStrip}</span>
     <span class="badge">Percobaan ke-${l.percobaan.length + 1}</span>`;
 
+  // Tanpa status/prioritas: peserta yang menentukan urutan FEFO.
+  $('kondisiVisual').innerHTML = l.kondisiAwal.map((k) => htmlKotak(k, l.produk)).join('');
   $('kondisiAwal').innerHTML = l.kondisiAwal.map((k) => `<tr>
     <td data-label="Kotak"><span class="kotak-id">${esc(k.penanda)}</span>${k.terbuka ? ' <span class="muted">(terbuka)</span>' : ''}<span class="sub data nowrap">${esc(k.lot)} · ${esc(k.rak)}</span></td>
     <td class="data nowrap" data-label="Kedaluwarsa">${esc(k.kedaluwarsa)}</td>
@@ -76,7 +78,7 @@ function tampilLatihan(l) {
 
   tampilPesan($('galatPrediksi'), 'ok', '');
   $('kartuKosong').classList.add('tersembunyi');
-  $('kartuSoal').classList.remove('tersembunyi');
+  munculkan($('kartuSoal'));
   $('kartuHasil').classList.add('tersembunyi');
   $('judulSoal').focus();
 }
@@ -149,8 +151,7 @@ async function periksa(ev) {
 
 /* ---------- Hasil ---------- */
 function htmlSaldo(saldo) {
-  return `<ul class="daftar-kecil">${saldo.map((k) => `<li>${ikon('package')}<span><b class="data">${esc(k.penanda)}</b>:
-    ${k.stripUtuh} strip utuh, total ${k.butir} butir${k.stripTerbuka.length ? ` <span class="muted">(${k.stripTerbuka.map((s) => `${esc(s.penanda)} ${s.sisaButir}`).join(', ')})</span>` : ''}</span></li>`).join('')}</ul>`;
+  return `<div class="saldo-grid">${saldo.map((k) => htmlKotak(k, st.latihan.produk, { ringkas: true })).join('')}</div>`;
 }
 
 function tampilHasil(h) {
@@ -184,7 +185,7 @@ function tampilHasil(h) {
 
   $('pembahasan').innerHTML = k.pembahasan.map((p) => `<li class="${esc(p.jenis)}">${esc(p.teks)}</li>`).join('');
 
-  $('kartuHasil').classList.remove('tersembunyi');
+  munculkan($('kartuHasil'));
   $('judulHasil').focus();
 }
 

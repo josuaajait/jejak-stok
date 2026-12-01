@@ -1,5 +1,7 @@
 // Layar Penerimaan dan rak. Semua urutan dan status dihitung di server (src/domain/stok.js).
-import { $, esc, ikon, pasangIkon, api, tampilPesan, pasangAppbar } from './umum.js';
+import { $, esc, ikon, pasangIkon, api, tampilPesan, pasangAppbar, htmlKotak, tandaiPerubahan } from './umum.js';
+
+let sigSebelum = new Map();
 
 const STATUS = {
   prioritas: { label: 'Prioritas ambil', ikon: 'target' },
@@ -57,14 +59,6 @@ function tampilIsiKotak() {
     : '';
 }
 
-function statCard({ ikon: nama, nada = '', label, nilai, keterangan }) {
-  return `<article class="card stat">
-    <div class="stat__head"><span class="stat__icon ${nada}">${ikon(nama)}</span>${esc(label)}</div>
-    <div class="stat__value">${esc(nilai)}</div>
-    <div class="stat__caption">${esc(keterangan)}</div>
-  </article>`;
-}
-
 function barisKotak(k) {
   const s = STATUS[k.status];
   const redup = k.status === 'tidak layak' || k.status === 'habis';
@@ -103,14 +97,31 @@ async function muatRak() {
   $('judulRak').textContent = `Rak · ${r.produk.nama}`;
 
   const prio = r.kotak.find((k) => k.penanda === r.prioritas);
-  $('ringkas').innerHTML = [
-    statCard({ ikon: 'target', nada: 'stat__icon--primary', label: 'Prioritas ambil', nilai: r.prioritas ?? '—',
-      keterangan: prio ? `${prio.lot} · exp ${prio.kedaluwarsa}` : 'Tidak ada stok layak' }),
-    statCard({ ikon: 'archive', nada: 'stat__icon--warning', label: 'Terbuka disisihkan', nilai: r.disisihkan.join(', ') || '—',
-      keterangan: r.disisihkan.length ? 'Sisa isi tetap tercatat' : 'Tidak ada kotak terbuka tersisih' }),
-    statCard({ ikon: 'layers', label: 'Strip utuh layak', nilai: r.totalLayak.stripUtuh, keterangan: 'Bisa memenuhi pesanan strip' }),
-    statCard({ ikon: 'pill', label: 'Butir layak', nilai: r.totalLayak.butir, keterangan: 'Termasuk sisa strip terbuka' }),
-  ].join('');
+  const lainLayak = r.kotak.filter((k) => k.urutanFefo && k !== prio);
+  const alasan = !prio ? 'Tidak ada stok layak jual di rak ini.'
+    : lainLayak.length ? `Kedaluwarsa ${prio.kedaluwarsa}, paling dekat di antara ${lainLayak.length + 1} kotak layak jual.`
+      : `Kedaluwarsa ${prio.kedaluwarsa}. Satu-satunya kotak layak jual.`;
+  $('hero').innerHTML = `
+    <div class="hero__id${prio ? '' : ' is-kosong'}">${esc(prio?.penanda ?? '—')}</div>
+    <div>
+      <div class="hero__label">Ambil berikutnya dari</div>
+      <div class="hero__judul">${prio ? `Kotak ${esc(prio.penanda)} · <span class="data">${esc(prio.lot)}</span> · rak ${esc(prio.rak)}` : 'Rak kosong'}</div>
+      <div class="hero__alasan">${esc(alasan)}</div>
+    </div>
+    <div class="hero__chip">
+      <span class="chip-stat"><b>${r.totalLayak.stripUtuh}</b> strip utuh layak</span>
+      <span class="chip-stat"><b>${r.totalLayak.butir}</b> butir layak</span>
+      ${r.disisihkan.length ? `<span class="chip-stat chip-stat--amber">Disisihkan <b>${esc(r.disisihkan.join(', '))}</b> · sisa isi tetap tercatat</span>` : ''}
+    </div>`;
+
+  $('rakVisual').innerHTML = r.kotak.length
+    ? r.kotak.map((k, i) => htmlKotak(k, r.produk, {
+      status: k.status,
+      pita: k.status === 'prioritas' ? 'Ambil dari sini' : null,
+      catatan: k.alasanDilewati && k.status !== 'habis' ? esc(k.alasanDilewati) : '',
+    }).replace('<article ', `<article style="--i:${i}" `)).join('')
+    : '<div class="empty">Belum ada kotak di rak. Terima kotak pertama lewat formulir.</div>';
+  sigSebelum = tandaiPerubahan($('rakVisual'), sigSebelum);
 
   $('tabelRak').innerHTML = r.kotak.length
     ? r.kotak.map(barisKotak).join('')

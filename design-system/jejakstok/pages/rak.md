@@ -47,3 +47,11 @@ Setiap status = badge berisi ikon + teks, ditambah garis kiri pada baris.
 - Prediksi dua bagian: asal berurutan (atau centang "tidak bisa dipenuhi") dan sisa tiap kotak sebagai strip utuh + total butir.
 - Hasil: alert "Perbedaan pertama" di atas, lalu penilaian per butir (ikon + teks, bukan warna saja), jawaban, dan langkah FEFO bernomor.
 - Soal dengan pengambilan aktual menampilkan dua kartu jawaban: "Usulan FEFO" dan "Saldo menurut pengambilan aktual".
+
+## Revisi 2026-12-01: tampilan lebih hidup
+Masukan pengguna: UI terasa "mati". Penyebab: permukaan serba biru (monokrom), tidak ada titik fokus, nol gerak, dan semua informasi berupa tabel.
+- **Permukaan netral** (abu, bukan biru). Warna hanya untuk makna: biru = prioritas/aksi, amber = terbuka/disisihkan, hijau = benar, merah = keluar/galat.
+- **Gambar kemasan** (`htmlKotak` di `public/umum.js`): slot strip per kotak (utuh, terbuka dengan tinggi isi, kosong putus-putus) dan titik butir per strip terbuka. Dipakai di Rak, pratinjau/struk Kasir, dan Latihan. Tabel tetap ada di "Lihat sebagai tabel".
+- **Blok prioritas** di Rak: penanda kotak besar + alasan FEFO dalam satu kalimat.
+- **Gerak bermakna** (tetap mati saat `prefers-reduced-motion`): kotak baru masuk dari atas, kotak yang isinya berubah berkilat amber, isi yang akan keluar berdenyut merah di pratinjau, kartu hasil/struk muncul naik.
+- Latihan tidak menampilkan status/prioritas pada kondisi awal, agar peserta tetap menentukan urutan sendiri.

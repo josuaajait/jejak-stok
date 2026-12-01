@@ -56,13 +56,22 @@
   </section>
 
   <div class="stack">
-    <div class="stats" id="ringkas" aria-live="polite"></div>
+    <section class="card hero" id="hero" aria-live="polite"></section>
 
     <section class="card" aria-labelledby="judulRak">
       <div class="card__header">
         <h2 class="card__title" id="judulRak">Rak</h2>
         <p class="card__desc">Diurutkan FEFO: kedaluwarsa terdekat, lalu kotak terbuka, lalu urutan terima.</p>
+        <div class="legenda" aria-hidden="true">
+          <span><i class="slot"></i>Strip utuh</span>
+          <span><i class="slot slot--terbuka" style="--isi:.5"></i>Strip terbuka</span>
+          <span><i class="slot slot--kosong"></i>Sudah keluar</span>
+          <span><i class="butir"></i>Butir tersisa</span>
+        </div>
       </div>
+      <div class="card__body"><div class="rak-visual" id="rakVisual"></div></div>
+      <details class="tabel-detail">
+        <summary>Lihat sebagai tabel</summary>
       <div class="table-wrap">
         <table class="table">
           <thead><tr>
@@ -78,6 +87,7 @@
           <tfoot id="totalRak"></tfoot>
         </table>
       </div>
+      </details>
     </section>
 
     <section class="card" aria-labelledby="judulUrutan">

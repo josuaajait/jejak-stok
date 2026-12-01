@@ -1,6 +1,6 @@
 // Layar Kasir: pesanan → usulan FEFO → cocokkan asal aktual → Simpan penjualan → struk.
 // Semua perhitungan (usulan, pemeriksaan, perubahan kemasan) dilakukan server.
-import { $, esc, ikon, pasangIkon, api, tampilPesan, pasangAppbar, htmlTransaksi } from './umum.js';
+import { $, esc, ikon, pasangIkon, api, tampilPesan, pasangAppbar, htmlTransaksi, htmlKotak, munculkan } from './umum.js';
 
 const st = {
   pesanan: null, // { produkId, jumlah, satuan }
@@ -95,9 +95,10 @@ function pesananBerubah() {
 }
 
 function tampilKartu(nama) {
-  $('kartuKosong').classList.toggle('tersembunyi', nama !== 'kosong');
-  $('kartuCocok').classList.toggle('tersembunyi', nama !== 'cocok');
-  $('kartuStruk').classList.toggle('tersembunyi', nama !== 'struk');
+  for (const [id, kartu] of [['kartuKosong', 'kosong'], ['kartuCocok', 'cocok'], ['kartuStruk', 'struk']]) {
+    if (kartu === nama) munculkan($(id));
+    else $(id).classList.add('tersembunyi');
+  }
 }
 
 /* ---------- Cocokkan asal ---------- */
@@ -234,10 +235,16 @@ async function muatPratinjau() {
   renderPratinjau();
 }
 
-function htmlSaldo(k) {
-  const terbuka = k.stripTerbuka.map((s) => `${esc(s.penanda)}: ${s.sisaButir} butir`).join(', ') || 'tidak ada strip terbuka';
-  return `<div class="saldo-mini__kotak"><span class="kotak-id">${esc(k.penanda)}</span>
-    <span class="data">${k.stripUtuh}</span> strip utuh<br><span class="muted">${terbuka}</span></div>`;
+// Gambar kotak ringkas. Bila ada catatan kemasan, isi yang keluar ditandai merah putus-putus.
+function htmlSaldo(k, produk, kemasan = null) {
+  const keluarButir = {};
+  let keluarStrip = 0;
+  if (kemasan) {
+    keluarStrip = kemasan.stripUtuhKeluar + kemasan.stripDibuka.filter((s) => s.sisa === 0).length;
+    for (const s of kemasan.dariStripTerbuka) keluarButir[s.penanda] = s.butir;
+    for (const s of kemasan.stripDibuka) if (s.sisa > 0) keluarButir[s.penanda] = s.butir;
+  }
+  return htmlKotak(k, produk, { ringkas: true, keluarStrip, keluarButir });
 }
 
 function renderPratinjau() {
@@ -256,8 +263,8 @@ function renderPratinjau() {
   $('pratinjauKemasan').innerHTML = p?.siap ? `
     <h3 class="subjudul">Jika disimpan</h3>
     <ul class="daftar-kecil">${p.rincian.map((r) => `<li>${ikon('arrow')}<span><b class="data">${esc(r.penanda)}</b> keluar ${r.jumlah} ${satuanLabel(st.pesanan.satuan)}: ${esc(r.keterangan)}</span></li>`).join('')}</ul>
-    <h3 class="subjudul">Saldo kotak sesudah simpan</h3>
-    <div class="saldo-mini">${p.saldoSesudah.map(htmlSaldo).join('')}</div>` : '';
+    <h3 class="subjudul">Isi kotak sesudah simpan <span class="muted" style="font-weight:400">· merah putus-putus = keluar</span></h3>
+    <div class="saldo-grid">${p.saldoSesudah.map((k, i) => htmlSaldo(k, st.usulan.produk, p.rincian[i]?.kemasan)).join('')}</div>` : '';
   perbaruiRingkas();
 }
 
@@ -307,7 +314,8 @@ async function tampilStruk(t) {
   $('tautanRiwayat').href = `/riwayat.html?nomor=${encodeURIComponent(t.nomor)}`;
   const rak = await api('GET', `/api/rak?produkId=${t.produk.id}`);
   $('saldoSekarang').innerHTML = t.rincian
-    .map((r) => rak.kotak.find((k) => k.penanda === r.penanda)).filter(Boolean).map(htmlSaldo).join('');
+    .map((r) => rak.kotak.find((k) => k.penanda === r.penanda)).filter(Boolean)
+    .map((k) => htmlSaldo(k, rak.produk)).join('');
   st.pesanan = null;
   st.usulan = null;
   st.kunci = null;

@@ -67,7 +67,7 @@ export async function pasangAppbar({ aktif, saatBerubah }) {
   el.innerHTML = `<div class="appbar__inner">
     <a class="brand" href="/">
       <span class="brand__logo">${ikon('package')}</span>
-      <span><span class="brand__nama">JejakStok</span><span class="brand__sub">Praktikum inventori apotek</span></span>
+      <span><span class="brand__nama">JejakStok</span><span class="brand__sub">Inventori apotek · FEFO</span></span>
     </a>
     <nav class="nav" aria-label="Halaman">
       ${HALAMAN.map((h) => `<a href="${h.href}" ${h.id === aktif ? 'aria-current="page"' : ''}>${ikon(h.ikon)}${h.label}</a>`).join('')}
@@ -148,4 +148,92 @@ export function htmlTransaksi(t) {
     <p class="catatan">${t.dikoreksi
       ? `${ikon('alert')}<span><b>Dikoreksi dari usulan FEFO</b> (${esc(usulan)}) sesuai pengambilan aktual.</span>`
       : `${ikon('check')}<span>Sesuai usulan FEFO.</span>`}</p>`;
+}
+
+/* ---------- Gambar kemasan ---------- */
+const STATUS_KOTAK = {
+  prioritas: { label: 'Prioritas ambil', ikon: 'target' },
+  disisihkan: { label: 'Terbuka · disisihkan', ikon: 'archive' },
+  antre: { label: 'Antre', ikon: 'clock' },
+  'tidak layak': { label: 'Tidak layak', ikon: 'calendarX' },
+  habis: { label: 'Habis', ikon: 'minus' },
+};
+export const kelasStatus = (status) => status.replace(' ', '-');
+export function badgeStatus(status) {
+  const s = STATUS_KOTAK[status];
+  return `<span class="badge badge--${kelasStatus(status)}">${ikon(s.ikon)}${s.label}</span>`;
+}
+
+// Satu kotak digambar seperti kartu fisiknya: slot strip (utuh, terbuka, kosong) dan butir di strip terbuka.
+// opsi.keluarStrip / opsi.keluarButir menandai isi yang keluar pada transaksi (dipakai pratinjau kasir).
+export function htmlKotak(k, produk, opsi = {}) {
+  const { status = null, pita = null, ringkas = false, keluarStrip = 0, keluarButir = {}, catatan = '' } = opsi;
+  const n = produk.stripPerKotak;
+  const per = produk.butirPerStrip;
+  const terbuka = k.stripTerbuka ?? [];
+  const totalButir = k.stripUtuh * per + terbuka.reduce((a, s) => a + s.sisaButir, 0);
+  const kosong = Math.max(0, n - k.stripUtuh - terbuka.length - keluarStrip);
+
+  const slot = [
+    ...Array.from({ length: k.stripUtuh }, () => '<span class="slot"></span>'),
+    ...Array.from({ length: keluarStrip }, () => '<span class="slot slot--keluar"></span>'),
+    ...terbuka.map((s) => `<span class="slot slot--terbuka" style="--isi:${s.sisaButir / per}"></span>`),
+    ...Array.from({ length: kosong }, () => '<span class="slot slot--kosong"></span>'),
+  ].join('');
+
+  const baris = [
+    ...terbuka.map((s) => ({ penanda: s.penanda, sisa: s.sisaButir })),
+    ...Object.keys(keluarButir).filter((p) => !terbuka.some((s) => s.penanda === p)).map((p) => ({ penanda: p, sisa: 0 })),
+  ];
+  const butir = baris.map((b) => {
+    const kel = keluarButir[b.penanda] ?? 0;
+    const habis = Math.max(0, per - b.sisa - kel);
+    return `<div class="butir-baris">
+      <span class="data butir-baris__id">${esc(b.penanda)}</span>
+      <span class="butir-titik" aria-hidden="true">${'<i class="butir"></i>'.repeat(b.sisa)}${'<i class="butir butir--keluar"></i>'.repeat(kel)}${'<i class="butir butir--habis"></i>'.repeat(habis)}</span>
+      <span class="data butir-baris__n">${b.sisa}</span>
+    </div>`;
+  }).join('');
+
+  const aria = `Kotak ${k.penanda}: ${k.stripUtuh} strip utuh, ${terbuka.length} strip terbuka, total ${totalButir} butir`
+    + (keluarStrip ? `, ${keluarStrip} strip keluar` : '');
+  const sig = `${k.stripUtuh}|${terbuka.map((s) => `${s.penanda}:${s.sisaButir}`).join(',')}|${status ?? ''}`;
+
+  return `<article class="kotak${ringkas ? ' kotak--ringkas' : ''}${status ? ` is-${kelasStatus(status)}` : ''}" data-penanda="${esc(k.penanda)}" data-sig="${esc(sig)}">
+    ${pita ? `<span class="kotak__pita">${ikon('target')}${esc(pita)}</span>` : ''}
+    <div class="kotak__kepala">
+      <div class="kotak__identitas">
+        <span class="kotak__id">${esc(k.penanda)}</span>
+        ${k.lot && !ringkas ? `<span class="kotak__lot data">${esc(k.lot)} · ${esc(k.rak)}<br>exp ${esc(k.kedaluwarsa)}</span>` : ''}
+      </div>
+      ${status && !ringkas ? badgeStatus(status) : ''}
+    </div>
+    <div class="slot-strip" style="--kolom:${Math.min(n, 10)}" role="img" aria-label="${esc(aria)}">${slot}</div>
+    ${butir ? `<div class="butir-daftar">${butir}</div>` : ''}
+    <div class="kotak__angka">
+      <span><b class="data">${k.stripUtuh}</b> strip utuh</span>
+      <span><b class="data">${totalButir}</b> butir</span>
+    </div>
+    ${catatan ? `<p class="kotak__catatan">${catatan}</p>` : ''}
+  </article>`;
+}
+
+// Tandai kotak baru dan kotak yang isinya berubah sejak tampilan sebelumnya (animasi singkat).
+export function tandaiPerubahan(wadah, sebelum) {
+  const sesudah = new Map();
+  wadah.querySelectorAll('.kotak[data-penanda]').forEach((el) => {
+    const { penanda, sig } = el.dataset;
+    sesudah.set(penanda, sig);
+    if (!sebelum?.size) return;
+    if (!sebelum.has(penanda)) el.classList.add('is-baru');
+    else if (sebelum.get(penanda) !== sig) el.classList.add('is-berubah');
+  });
+  return sesudah;
+}
+
+// Tampilkan elemen dengan animasi masuk (diputar ulang tiap kali dipanggil).
+export function munculkan(el) {
+  el.classList.remove('tersembunyi', 'animasi-muncul');
+  void el.offsetWidth;
+  el.classList.add('animasi-muncul');
 }
