@@ -1,0 +1,173 @@
+// Layar Penerimaan dan rak. Semua urutan dan status dihitung di server (src/domain/stok.js).
+import { $, esc, ikon, pasangIkon, api, tampilPesan, pasangAppbar } from './umum.js';
+
+const STATUS = {
+  prioritas: { label: 'Prioritas ambil', ikon: 'target' },
+  disisihkan: { label: 'Terbuka · disisihkan', ikon: 'archive' },
+  antre: { label: 'Antre', ikon: 'clock' },
+  'tidak layak': { label: 'Tidak layak', ikon: 'calendarX' },
+  habis: { label: 'Habis', ikon: 'minus' },
+};
+const kelas = (status) => status.replace(' ', '-');
+
+let produkList = [];
+
+/* ---------- Field Validation ---------- */
+const KOLOM = ['produkId', 'penanda', 'lot', 'kedaluwarsa', 'rak'];
+
+function aturGalatKolom(kolom, pesan) {
+  const control = $(`f-${kolom}`);
+  const msg = $(`f-${kolom}-msg`);
+  if (pesan) {
+    control.setAttribute('aria-invalid', 'true');
+    msg.innerHTML = `${ikon('x')}<span>${esc(pesan)}</span>`;
+  } else {
+    control.removeAttribute('aria-invalid');
+    msg.innerHTML = '';
+  }
+}
+
+function validasiLokal(data) {
+  const galat = [];
+  if (!data.produkId) galat.push({ kolom: 'produkId', pesan: 'Pilih produk' });
+  if (!data.penanda) galat.push({ kolom: 'penanda', pesan: 'Penanda kotak wajib diisi' });
+  if (!data.lot) galat.push({ kolom: 'lot', pesan: 'Nomor lot wajib diisi' });
+  if (!data.kedaluwarsa) galat.push({ kolom: 'kedaluwarsa', pesan: 'Isi tanggal kedaluwarsa' });
+  if (!data.rak) galat.push({ kolom: 'rak', pesan: 'Rak wajib diisi' });
+  return galat;
+}
+
+function tampilGalat(galat) {
+  KOLOM.forEach((k) => aturGalatKolom(k, galat.find((g) => g.kolom === k)?.pesan));
+  const pertama = galat.find((g) => KOLOM.includes(g.kolom));
+  if (pertama) $(`f-${pertama.kolom}`).focus();
+}
+
+/* ---------- Data ---------- */
+async function muatProduk() {
+  produkList = await api('GET', '/api/produk');
+  $('f-produkId').innerHTML = produkList.map((p) => `<option value="${p.id}">${esc(p.nama)}</option>`).join('');
+  tampilIsiKotak();
+}
+
+function tampilIsiKotak() {
+  const p = produkList.find((x) => x.id === Number($('f-produkId').value));
+  $('f-produkId-desc').textContent = p
+    ? `1 kotak = ${p.stripPerKotak} strip × ${p.butirPerStrip} butir = ${p.stripPerKotak * p.butirPerStrip} butir.`
+    : '';
+}
+
+function statCard({ ikon: nama, nada = '', label, nilai, keterangan }) {
+  return `<article class="card stat">
+    <div class="stat__head"><span class="stat__icon ${nada}">${ikon(nama)}</span>${esc(label)}</div>
+    <div class="stat__value">${esc(nilai)}</div>
+    <div class="stat__caption">${esc(keterangan)}</div>
+  </article>`;
+}
+
+function barisKotak(k) {
+  const s = STATUS[k.status];
+  const redup = k.status === 'tidak layak' || k.status === 'habis';
+  const strip = k.stripTerbuka.length
+    ? k.stripTerbuka.map((st) => `<span class="nowrap"><span class="data">${esc(st.penanda)}</span> <span class="muted">· ${st.sisaButir} butir</span></span>`).join('<br>')
+    : '<span class="muted">—</span>';
+  return `<tr class="is-${kelas(k.status)}${redup ? ' is-redup' : ''}">
+    <td class="num" data-label="Urutan FEFO">${k.urutanFefo ?? '—'}</td>
+    <td data-label="Kotak"><span class="kotak-id">${esc(k.penanda)}</span><span class="sub data nowrap">${esc(k.lot)} · ${esc(k.rak)}</span></td>
+    <td class="nowrap data" data-label="Kedaluwarsa">${esc(k.kedaluwarsa)}</td>
+    <td class="num" data-label="Strip utuh">${k.stripUtuh}</td>
+    <td data-label="Strip terbuka">${strip}</td>
+    <td class="num" data-label="Total butir">${k.totalButir}</td>
+    <td data-label="Status"><span class="badge badge--${kelas(k.status)}">${ikon(s.ikon)}${s.label}</span>
+      ${k.alasanDilewati && k.status !== 'habis' ? `<span class="sub">${esc(k.alasanDilewati)}</span>` : ''}</td>
+  </tr>`;
+}
+
+function barisUrutan(satuan, u) {
+  const chips = u.urutan.length
+    ? u.urutan.map((p) => `<span class="chip">${esc(p)}</span>`).join(ikon('arrow'))
+    : '<span class="muted">Tidak ada stok yang memenuhi</span>';
+  const lewati = u.dilewati.map((d) =>
+    `<p class="skip">${ikon('info')}<span>Lewati <b class="data">${esc(d.penanda)}</b>: ${esc(d.alasan)}</span></p>`).join('');
+  return `<div class="urutan__baris">
+    <p class="urutan__judul">${ikon(satuan === 'strip' ? 'layers' : 'pill')} Pesanan ${satuan}</p>
+    <div class="chips" aria-label="Urutan pesanan ${satuan}">${chips}</div>
+    ${lewati}
+  </div>`;
+}
+
+async function muatRak() {
+  const produkId = $('f-produkId').value;
+  if (!produkId) return;
+  const r = await api('GET', `/api/rak?produkId=${produkId}`);
+  $('judulRak').textContent = `Rak · ${r.produk.nama}`;
+
+  const prio = r.kotak.find((k) => k.penanda === r.prioritas);
+  $('ringkas').innerHTML = [
+    statCard({ ikon: 'target', nada: 'stat__icon--primary', label: 'Prioritas ambil', nilai: r.prioritas ?? '—',
+      keterangan: prio ? `${prio.lot} · exp ${prio.kedaluwarsa}` : 'Tidak ada stok layak' }),
+    statCard({ ikon: 'archive', nada: 'stat__icon--warning', label: 'Terbuka disisihkan', nilai: r.disisihkan.join(', ') || '—',
+      keterangan: r.disisihkan.length ? 'Sisa isi tetap tercatat' : 'Tidak ada kotak terbuka tersisih' }),
+    statCard({ ikon: 'layers', label: 'Strip utuh layak', nilai: r.totalLayak.stripUtuh, keterangan: 'Bisa memenuhi pesanan strip' }),
+    statCard({ ikon: 'pill', label: 'Butir layak', nilai: r.totalLayak.butir, keterangan: 'Termasuk sisa strip terbuka' }),
+  ].join('');
+
+  $('tabelRak').innerHTML = r.kotak.length
+    ? r.kotak.map(barisKotak).join('')
+    : '<tr><td colspan="7" class="empty">Belum ada kotak di rak. Terima kotak pertama lewat formulir.</td></tr>';
+  $('totalRak').innerHTML = r.kotak.length ? `<tr>
+    <td colspan="3">Total layak jual</td>
+    <td class="num" data-label="Strip utuh">${r.totalLayak.stripUtuh}</td><td class="kosong"></td>
+    <td class="num" data-label="Butir">${r.totalLayak.butir}</td><td class="kosong"></td></tr>` : '';
+
+  $('perSatuan').innerHTML = Object.entries(r.perSatuan).map(([s, u]) => barisUrutan(s, u)).join('');
+}
+
+/* ---------- Interaksi ---------- */
+$('f-produkId').onchange = () => { tampilIsiKotak(); muatRak(); };
+
+KOLOM.forEach((k) => $(`f-${k}`).addEventListener('input', () => aturGalatKolom(k, null)));
+
+$('formTerima').onsubmit = async (ev) => {
+  ev.preventDefault();
+  const form = ev.target;
+  const data = Object.fromEntries(new FormData(form));
+  for (const k of ['penanda', 'lot', 'rak']) data[k] = data[k].trim();
+  data.produkId = Number(data.produkId);
+
+  const lokal = validasiLokal(data);
+  tampilGalat(lokal);
+  tampilPesan($('pesanTerima'), 'ok', '');
+  if (lokal.length) return;
+
+  const tombol = $('tombolTerima');
+  tombol.disabled = true;
+  try {
+    const k = await api('POST', '/api/penerimaan', data);
+    tampilPesan($('pesanTerima'), 'ok', `Kotak ${k.penanda} diterima: ${k.stripUtuh} strip utuh, lot ${k.lot}, kedaluwarsa ${k.kedaluwarsa}.`);
+    form.penanda.value = '';
+    form.lot.value = '';
+    await muatRak();
+  } catch (e) {
+    const perKolom = e.rincian.filter((g) => g.kolom);
+    tampilGalat(perKolom);
+    if (!perKolom.length) tampilPesan($('pesanTerima'), 'galat', e.message);
+  } finally {
+    tombol.disabled = false;
+  }
+};
+
+(async () => {
+  pasangIkon();
+  await pasangAppbar({
+    aktif: 'rak',
+    saatBerubah: async () => {
+      tampilGalat([]);
+      tampilPesan($('pesanTerima'), 'ok', '');
+      await muatProduk();
+      await muatRak();
+    },
+  });
+  await muatProduk();
+  await muatRak();
+})();

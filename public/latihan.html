@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>JejakStok · Latihan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Fira+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/tokens.css">
+<link rel="stylesheet" href="/ui.css">
+</head>
+<body>
+<header class="appbar" id="appbar"></header>
+
+<main class="layout layout--kasir">
+  <section class="card" aria-labelledby="judulPilih">
+    <div class="card__header">
+      <h1 class="card__title" id="judulPilih">Latihan</h1>
+      <p class="card__desc">Prediksi asal barang dan sisa kotak, lalu bandingkan dengan perhitungan yang juga dipakai kasir.</p>
+    </div>
+    <div class="card__body">
+      <p class="langkah-info"><span data-ikon="copy"></span><span>Setiap soal memakai salinan kondisi awal sendiri. Buku stok dan riwayat kasir tidak berubah.</span></p>
+      <h2 class="subjudul">Soal dari skenario</h2>
+      <ul class="soal-daftar" id="daftarSoal"></ul>
+
+      <hr class="pemisah">
+      <h2 class="subjudul">Soal dari rak kasir sekarang</h2>
+      <form class="form" id="formDariKasir" novalidate>
+        <div class="field">
+          <label class="field__label" for="k-produkId">Produk</label>
+          <select class="control" id="k-produkId"></select>
+        </div>
+        <div class="field">
+          <label class="field__label" for="k-jumlah">Jumlah pesanan</label>
+          <input class="control data" id="k-jumlah" type="number" min="1" step="1" inputmode="numeric" aria-describedby="k-jumlah-msg">
+          <p class="field__msg" id="k-jumlah-msg"></p>
+        </div>
+        <fieldset class="segmen">
+          <legend class="field__label">Satuan</legend>
+          <div class="segmen__pilihan">
+            <label><input type="radio" name="k-satuan" value="strip" checked><span data-ikon="layers"></span>Strip</label>
+            <label><input type="radio" name="k-satuan" value="butir"><span data-ikon="pill"></span>Butir</label>
+          </div>
+        </fieldset>
+        <button type="submit" class="btn btn--outline"><span data-ikon="copy"></span>Buat soal dari rak kasir</button>
+        <div class="alert" id="pesanDariKasir" role="status" aria-live="polite"></div>
+      </form>
+    </div>
+  </section>
+
+  <div class="stack">
+    <section class="card" id="kartuKosong">
+      <div class="empty">Pilih soal di samping untuk mulai berlatih.</div>
+    </section>
+
+    <section class="card tersembunyi" id="kartuSoal" aria-labelledby="judulSoal">
+      <div class="card__header">
+        <h2 class="card__title" id="judulSoal" tabindex="-1"></h2>
+        <p class="card__desc" id="ceritaSoal"></p>
+        <div class="meta-soal" id="metaSoal"></div>
+      </div>
+      <div class="table-wrap">
+        <table class="table">
+          <caption class="sr-only">Kondisi awal soal</caption>
+          <thead><tr>
+            <th scope="col">Kotak · lot · rak</th><th scope="col">Kedaluwarsa</th>
+            <th scope="col" class="num">Strip utuh</th><th scope="col">Strip terbuka</th><th scope="col" class="num">Total butir</th>
+          </tr></thead>
+          <tbody id="kondisiAwal"></tbody>
+        </table>
+      </div>
+      <div class="card__body form" style="padding-top: var(--space-xl)">
+        <div class="alert" id="infoAktual"></div>
+        <p class="pertanyaan" id="pertanyaan"></p>
+
+        <form class="form" id="formPrediksi" novalidate>
+          <h3 class="subjudul" style="margin-top: 0">1. Asal barang, berurutan</h3>
+          <label class="cek"><input type="checkbox" id="tidakBisa">Pesanan tidak bisa dipenuhi</label>
+          <div class="rincian" id="prediksiRincian"></div>
+          <button type="button" class="btn btn--tipis" id="tambahPrediksi"><span data-ikon="plus"></span>Tambah kotak</button>
+
+          <h3 class="subjudul">2. Sisa tiap kotak sesudah transaksi</h3>
+          <p class="field__desc" id="dasarSisa"></p>
+          <div class="form" id="prediksiSisa"></div>
+
+          <div class="alert" id="galatPrediksi"></div>
+          <button type="submit" class="btn btn--primary" id="tombolPeriksa"><span data-ikon="check"></span>Periksa jawaban</button>
+        </form>
+      </div>
+    </section>
+
+    <section class="card tersembunyi" id="kartuHasil" aria-labelledby="judulHasil">
+      <div class="card__header">
+        <h2 class="card__title" id="judulHasil" tabindex="-1">Pembahasan</h2>
+      </div>
+      <div class="card__body">
+        <div class="alert hasil-utama" id="statusHasil"></div>
+        <h3 class="subjudul">Penilaian</h3>
+        <ul class="daftar-kecil nilai" id="daftarNilai"></ul>
+        <h3 class="subjudul">Jawaban</h3>
+        <div class="jawaban" id="jawaban"></div>
+        <h3 class="subjudul">Langkah perhitungan FEFO</h3>
+        <ol class="pembahasan" id="pembahasan"></ol>
+        <div class="aksi" style="margin-top: var(--space-xl)">
+          <button type="button" class="btn btn--primary" id="tombolUlangi"><span data-ikon="rotate"></span>Ulangi soal</button>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+<script type="module" src="/latihan.js"></script>
+</body>
+</html>

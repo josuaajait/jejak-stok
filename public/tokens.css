@@ -1,0 +1,73 @@
+/* Token JejakStok. Sumber: design-system/jejakstok/MASTER.md (ui-ux-pro-max).
+   Tambahan di luar MASTER: warna status, border kontrol (kontras >= 3:1), mode gelap. */
+:root {
+  --color-primary: #1E40AF;
+  --color-on-primary: #FFFFFF;
+  --color-secondary: #3B82F6;
+  --color-accent: #D97706;
+  --color-on-accent: #000000;
+  --color-background: #F8FAFC;
+  --color-foreground: #1E3A8A;
+  --color-card: #FFFFFF;
+  --color-card-foreground: #1E3A8A;
+  --color-muted: #E9EEF6;
+  --color-muted-foreground: #475569;
+  --color-border: #DBEAFE;
+  --color-destructive: #DC2626;
+  --color-on-destructive: #FFFFFF;
+  --color-ring: #1E40AF;
+
+  --color-text: #0F172A;
+  --color-control-border: #94A3B8;
+  --color-success: #15803D;
+  --color-success-soft: #DCFCE7;
+  --color-warning: #B45309;
+  --color-warning-soft: #FEF3C7;
+  --color-danger-soft: #FEE2E2;
+  --color-primary-soft: #DBEAFE;
+
+  --font-body: "Fira Sans", system-ui, sans-serif;
+  --font-data: "Fira Code", ui-monospace, monospace;
+
+  --space-xs: 2px;
+  --space-sm: 4px;
+  --space-md: 8px;
+  --space-lg: 12px;
+  --space-xl: 16px;
+  --space-2xl: 24px;
+  --space-3xl: 32px;
+
+  --radius: 8px;
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 4px 6px rgba(15, 23, 42, 0.08);
+  --dur-fast: 150ms;
+  --dur: 220ms;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-primary: #60A5FA;
+    --color-on-primary: #0F172A;
+    --color-accent: #F59E0B;
+    --color-background: #0B1120;
+    --color-foreground: #BFDBFE;
+    --color-card: #111A2E;
+    --color-card-foreground: #E2E8F0;
+    --color-muted: #1E293B;
+    --color-muted-foreground: #94A3B8;
+    --color-border: #24324A;
+    --color-destructive: #F87171;
+    --color-on-destructive: #0F172A;
+    --color-ring: #93C5FD;
+    --color-text: #E2E8F0;
+    --color-control-border: #64748B;
+    --color-success: #4ADE80;
+    --color-success-soft: #052E1A;
+    --color-warning: #FBBF24;
+    --color-warning-soft: #3A2606;
+    --color-danger-soft: #3B0F12;
+    --color-primary-soft: #172554;
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.4);
+  }
+}

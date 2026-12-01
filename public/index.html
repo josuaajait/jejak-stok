@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>JejakStok · Penerimaan dan rak</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Fira+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/tokens.css">
+<link rel="stylesheet" href="/ui.css">
+</head>
+<body>
+<header class="appbar" id="appbar"></header>
+
+<main class="layout">
+  <section class="card" aria-labelledby="judulTerima">
+    <div class="card__header">
+      <h2 class="card__title" id="judulTerima">Terima kotak</h2>
+      <p class="card__desc">Penerimaan selalu per kotak penuh.</p>
+    </div>
+    <div class="card__body">
+      <form class="form" id="formTerima" novalidate>
+        <div class="field">
+          <label class="field__label" for="f-produkId">Produk</label>
+          <select class="control" id="f-produkId" name="produkId" aria-describedby="f-produkId-desc f-produkId-msg"></select>
+          <p class="field__desc" id="f-produkId-desc"></p>
+          <p class="field__msg" id="f-produkId-msg"></p>
+        </div>
+        <div class="field">
+          <label class="field__label" for="f-penanda">Penanda kotak</label>
+          <input class="control data" id="f-penanda" name="penanda" autocomplete="off" aria-describedby="f-penanda-desc f-penanda-msg">
+          <p class="field__desc" id="f-penanda-desc">Tulis penanda yang sama di kartu fisik kotak, mis. B.</p>
+          <p class="field__msg" id="f-penanda-msg"></p>
+        </div>
+        <div class="field">
+          <label class="field__label" for="f-lot">Lot</label>
+          <input class="control data" id="f-lot" name="lot" autocomplete="off" aria-describedby="f-lot-msg">
+          <p class="field__msg" id="f-lot-msg"></p>
+        </div>
+        <div class="field">
+          <label class="field__label" for="f-kedaluwarsa">Kedaluwarsa</label>
+          <input class="control data" type="date" id="f-kedaluwarsa" name="kedaluwarsa" aria-describedby="f-kedaluwarsa-msg">
+          <p class="field__msg" id="f-kedaluwarsa-msg"></p>
+        </div>
+        <div class="field">
+          <label class="field__label" for="f-rak">Rak</label>
+          <input class="control data" id="f-rak" name="rak" value="R1" autocomplete="off" aria-describedby="f-rak-msg">
+          <p class="field__msg" id="f-rak-msg"></p>
+        </div>
+        <button type="submit" class="btn btn--primary" id="tombolTerima"><span data-ikon="plus"></span>Terima kotak</button>
+        <div class="alert" id="pesanTerima" role="status" aria-live="polite"></div>
+      </form>
+    </div>
+  </section>
+
+  <div class="stack">
+    <div class="stats" id="ringkas" aria-live="polite"></div>
+
+    <section class="card" aria-labelledby="judulRak">
+      <div class="card__header">
+        <h2 class="card__title" id="judulRak">Rak</h2>
+        <p class="card__desc">Diurutkan FEFO: kedaluwarsa terdekat, lalu kotak terbuka, lalu urutan terima.</p>
+      </div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr>
+            <th scope="col" class="num">#</th>
+            <th scope="col">Kotak · lot · rak</th>
+            <th scope="col">Kedaluwarsa</th>
+            <th scope="col" class="num">Strip utuh</th>
+            <th scope="col">Strip terbuka</th>
+            <th scope="col" class="num">Total butir</th>
+            <th scope="col">Status</th>
+          </tr></thead>
+          <tbody id="tabelRak"></tbody>
+          <tfoot id="totalRak"></tfoot>
+        </table>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="judulUrutan">
+      <div class="card__header">
+        <h2 class="card__title" id="judulUrutan">Urutan pengambilan per satuan</h2>
+        <p class="card__desc">Pesanan strip butuh strip utuh. Pesanan butir memakai sisa strip terbuka lebih dulu.</p>
+      </div>
+      <div class="card__body urutan" id="perSatuan"></div>
+    </section>
+  </div>
+</main>
+<script type="module" src="/rak.js"></script>
+</body>
+</html>

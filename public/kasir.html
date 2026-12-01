@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>JejakStok · Kasir</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Fira+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/tokens.css">
+<link rel="stylesheet" href="/ui.css">
+</head>
+<body>
+<header class="appbar" id="appbar"></header>
+
+<main class="layout layout--kasir">
+  <section class="card" aria-labelledby="judulPesanan">
+    <div class="card__header">
+      <h1 class="card__title" id="judulPesanan">Pesanan</h1>
+      <p class="card__desc">Satu baris struk: produk, jumlah, dan satuan.</p>
+    </div>
+    <div class="card__body">
+      <form class="form" id="formPesanan" novalidate>
+        <p class="langkah-info"><span data-ikon="info"></span><span>Ambil obat dari rak lebih dulu, lalu catat di sini. Saldo belum berubah sampai <b>Simpan penjualan</b>.</span></p>
+        <div class="field">
+          <label class="field__label" for="f-produkId">Produk</label>
+          <select class="control" id="f-produkId" name="produkId" aria-describedby="f-produkId-msg"></select>
+          <p class="field__msg" id="f-produkId-msg"></p>
+        </div>
+        <div class="field">
+          <label class="field__label" for="f-jumlah">Jumlah</label>
+          <input class="control data" id="f-jumlah" name="jumlah" type="number" min="1" step="1" inputmode="numeric" aria-describedby="f-jumlah-msg">
+          <p class="field__msg" id="f-jumlah-msg"></p>
+        </div>
+        <fieldset class="segmen" aria-describedby="f-satuan-desc f-satuan-msg">
+          <legend class="field__label">Satuan</legend>
+          <div class="segmen__pilihan">
+            <label><input type="radio" name="satuan" value="strip" checked><span data-ikon="layers"></span>Strip</label>
+            <label><input type="radio" name="satuan" value="butir"><span data-ikon="pill"></span>Butir</label>
+          </div>
+          <p class="field__desc" id="f-satuan-desc">Pesanan strip hanya dipenuhi strip utuh.</p>
+          <p class="field__msg" id="f-satuan-msg"></p>
+        </fieldset>
+        <button type="submit" class="btn btn--primary" id="tombolUsulan"><span data-ikon="search"></span>Lihat usulan FEFO</button>
+        <div class="alert" id="pesanPesanan" role="status" aria-live="polite"></div>
+      </form>
+    </div>
+  </section>
+
+  <div class="stack">
+    <section class="card" id="kartuKosong">
+      <div class="empty">Isi pesanan, lalu tekan <b>Lihat usulan FEFO</b>. Usulan bisa dikoreksi sesuai pengambilan aktual sebelum disimpan.</div>
+    </section>
+
+    <section class="card tersembunyi" id="kartuCocok" aria-labelledby="judulCocok">
+      <div class="card__header">
+        <h2 class="card__title" id="judulCocok">Cocokkan asal dengan kotak fisik</h2>
+        <p class="card__desc" id="descCocok"></p>
+      </div>
+      <div class="card__body form">
+        <div class="alert" id="pesanUsulan"></div>
+        <div class="rincian" id="rincian"></div>
+        <button type="button" class="btn btn--tipis" id="tambahBaris"><span data-ikon="plus"></span>Tambah kotak asal</button>
+        <div class="total" id="total" aria-live="polite"></div>
+        <div class="alert" id="galatPratinjau"></div>
+        <div id="pratinjauKemasan"></div>
+        <details class="alasan">
+          <summary>Mengapa urutan ini?</summary>
+          <div id="alasan"></div>
+        </details>
+        <ul class="daftar-kecil" id="syaratSimpan" aria-live="polite"></ul>
+        <div class="aksi">
+          <button type="button" class="btn btn--primary" id="tombolSimpan" disabled><span data-ikon="receipt"></span>Simpan penjualan</button>
+          <button type="button" class="btn btn--outline" id="tombolBatal">Batalkan</button>
+        </div>
+        <div class="alert" id="pesanSimpan" role="status" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <section class="card tersembunyi" id="kartuStruk" aria-labelledby="judulStruk">
+      <div class="card__header">
+        <h2 class="card__title" id="judulStruk" tabindex="-1">Penjualan tersimpan</h2>
+        <p class="card__desc">Struk untuk pembeli dan rincian pengeluaran untuk petugas.</p>
+      </div>
+      <div class="card__body">
+        <div id="isiStruk"></div>
+        <h3 class="subjudul">Saldo kotak sekarang</h3>
+        <div class="saldo-mini" id="saldoSekarang"></div>
+        <div class="aksi" style="margin-top: var(--space-xl)">
+          <button type="button" class="btn btn--primary" id="tombolBaru"><span data-ikon="plus"></span>Pesanan baru</button>
+          <a class="btn btn--outline" id="tautanRiwayat" href="/riwayat.html"><span data-ikon="history"></span>Buka di riwayat</a>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+<script type="module" src="/kasir.js"></script>
+</body>
+</html>

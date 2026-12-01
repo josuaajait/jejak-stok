@@ -1,0 +1,14 @@
+{
+  "name": "jejakstok",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Aplikasi praktikum inventori apotek dengan FEFO dan penjualan eceran",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning src/server.js",
+    "test": "node --disable-warning=ExperimentalWarning --test"
+  }
+}
