@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>JejakStok · Laporan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Fira+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/tokens.css">
+<link rel="stylesheet" href="/ui.css">
+</head>
+<body>
+<header class="appbar" id="appbar"></header>
+
+<main class="layout layout--penuh">
+  <section class="card" aria-labelledby="judulLaporan">
+    <div class="card__header">
+      <h1 class="card__title" id="judulLaporan">Laporan</h1>
+      <p class="card__desc" id="descLaporan"></p>
+    </div>
+    <div class="tab" role="tablist" aria-label="Jenis laporan" id="tab"></div>
+
+    <!-- Penjualan & pemasukan -->
+    <div class="panel-tab panel-tab--penuh tersembunyi" role="tabpanel" id="panel-penjualan">
+      <form class="filter" id="filterPenjualan">
+        <div class="field"><label class="field__label" for="j-dari">Dari</label><input class="control data" type="date" id="j-dari"></div>
+        <div class="field"><label class="field__label" for="j-sampai">Sampai</label><input class="control data" type="date" id="j-sampai"></div>
+        <button type="submit" class="btn btn--primary">Tampilkan</button>
+        <button type="button" class="btn btn--outline" id="csvPenjualan"><span data-ikon="copy"></span>Unduh CSV</button>
+      </form>
+      <div class="kpi" id="kpiPenjualan"></div>
+      <div class="dua-kolom">
+        <div><h2 class="subjudul">Per hari</h2><div class="table-wrap"><table class="table" id="tabelHari"></table></div></div>
+        <div><h2 class="subjudul">Per produk</h2><div class="table-wrap"><table class="table" id="tabelProduk"></table></div></div>
+        <div><h2 class="subjudul">Per petugas</h2><div class="table-wrap"><table class="table" id="tabelPetugas"></table></div></div>
+        <div><h2 class="subjudul">Per metode bayar</h2><div class="table-wrap"><table class="table" id="tabelMetode"></table></div></div>
+      </div>
+    </div>
+
+    <!-- Kedaluwarsa -->
+    <div class="panel-tab panel-tab--penuh tersembunyi" role="tabpanel" id="panel-kedaluwarsa">
+      <form class="filter" id="filterEd">
+        <div class="field"><label class="field__label" for="e-hari">Akan kedaluwarsa dalam</label>
+          <select class="control" id="e-hari"><option value="30">30 hari</option><option value="90">90 hari</option><option value="180" selected>180 hari</option><option value="365">1 tahun</option></select></div>
+        <button type="button" class="btn btn--outline" id="csvEd"><span data-ikon="copy"></span>Unduh CSV</button>
+      </form>
+      <div class="kpi" id="kpiEd"></div>
+      <div class="table-wrap"><table class="table" id="tabelEd"></table></div>
+    </div>
+
+    <!-- Persediaan & defekta -->
+    <div class="panel-tab panel-tab--penuh tersembunyi" role="tabpanel" id="panel-persediaan">
+      <div class="filter"><button type="button" class="btn btn--outline" id="csvPersediaan"><span data-ikon="copy"></span>Unduh CSV</button></div>
+      <div class="kpi" id="kpiPersediaan"></div>
+      <div class="alert" id="defekta"></div>
+      <div class="table-wrap"><table class="table" id="tabelPersediaan"></table></div>
+    </div>
+
+    <!-- Mutasi narkotika & psikotropika -->
+    <div class="panel-tab panel-tab--penuh tersembunyi" role="tabpanel" id="panel-mutasi">
+      <form class="filter" id="filterMutasi">
+        <div class="field"><label class="field__label" for="m-bulan">Bulan</label><input class="control data" type="month" id="m-bulan"></div>
+        <button type="submit" class="btn btn--primary">Tampilkan</button>
+        <button type="button" class="btn btn--outline" id="csvMutasi"><span data-ikon="copy"></span>Unduh CSV</button>
+        <button type="button" class="btn btn--outline" onclick="window.print()"><span data-ikon="receipt"></span>Cetak</button>
+      </form>
+      <p class="langkah-info"><span data-ikon="info"></span><span>Bahan pelaporan bulanan narkotika dan psikotropika (SIPNAP). Jumlah dalam satuan terkecil. Pengiriman resmi tetap dilakukan apoteker penanggung jawab lewat sistem pemerintah.</span></p>
+      <div class="alert" id="statusMutasi"></div>
+      <div class="table-wrap"><table class="table" id="tabelMutasi"></table></div>
+      <div id="rincianMutasi"></div>
+    </div>
+
+    <!-- Kartu stok -->
+    <div class="panel-tab panel-tab--penuh tersembunyi" role="tabpanel" id="panel-kartu">
+      <form class="filter" id="filterKartu">
+        <div class="field"><label class="field__label" for="k-produk">Produk</label><select class="control" id="k-produk"></select></div>
+        <div class="field"><label class="field__label" for="k-dari">Dari</label><input class="control data" type="date" id="k-dari"></div>
+        <div class="field"><label class="field__label" for="k-sampai">Sampai</label><input class="control data" type="date" id="k-sampai"></div>
+        <button type="submit" class="btn btn--primary">Tampilkan</button>
+        <button type="button" class="btn btn--outline" id="csvKartu"><span data-ikon="copy"></span>Unduh CSV</button>
+      </form>
+      <div class="kpi" id="kpiKartu"></div>
+      <div class="table-wrap"><table class="table" id="tabelKartu"></table></div>
+    </div>
+  </section>
+</main>
+<script type="module" src="/laporan.js"></script>
+</body>
+</html>

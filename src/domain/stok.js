@@ -26,6 +26,9 @@ export function layak(kotak, tanggalSimulasi) {
 // Alasan kotak tidak bisa memenuhi satuan pesanan; null bila memenuhi.
 // satuan null = cukup ada isi apa pun (dipakai untuk urutan rak umum).
 export function alasanDilewati(kotak, produk, { satuan = null, tanggalSimulasi }) {
+  // Fase 3: hanya lokasi jual yang dipakai FEFO; lokasi yang sedang diopname dikunci.
+  if (kotak.lokasiJenis === 'gudang') return `Di gudang (${kotak.rak}); pindahkan ke rak jual dulu`;
+  if (kotak.terkunci) return `Lokasi ${kotak.rak} sedang stok opname`;
   if (!layak(kotak, tanggalSimulasi)) {
     return `Kedaluwarsa ${kotak.kedaluwarsa}, tidak setelah tanggal simulasi ${tanggalSimulasi}`;
   }
@@ -71,6 +74,8 @@ export function tampilanRak(daftarKotak, produk, { tanggalSimulasi }) {
   const prioritas = umum.memenuhi[0] ?? null;
 
   const status = (kotak) => {
+    if (kotak.terkunci) return 'opname';
+    if (kotak.lokasiJenis === 'gudang') return 'gudang';
     if (!layak(kotak, tanggalSimulasi)) return 'tidak layak';
     if (totalButir(kotak, produk) === 0) return 'habis';
     if (kotak === prioritas) return 'prioritas';
@@ -239,4 +244,29 @@ export function terapkanRincian(daftarKotak, produk, { satuan, rincian, waktu })
     return { penanda: r.penanda, jumlah: r.jumlah, kemasan, keterangan: teksKemasan(kemasan, satuan) };
   });
   return { rincian: hasil, kotakSesudah: [...sesudah.values()] };
+}
+
+// Retur/pembatalan: kebalikan keluarkanDariKotak berdasarkan catatan kemasan transaksi.
+// Butir kembali ke strip asalnya; strip yang dibuka oleh transaksi ini dan terisi penuh lagi menjadi strip utuh.
+export function kembalikanKeKotak(kotak, produk, { satuan, kemasan, waktu }) {
+  const k = { ...kotak, stripTerbuka: kotak.stripTerbuka.map((s) => ({ ...s })) };
+  if (satuan === 'strip') {
+    k.stripUtuh += kemasan.stripUtuhKeluar;
+    return k;
+  }
+  const kembali = (penanda, butir, dibukaTransaksiIni) => {
+    let s = k.stripTerbuka.find((x) => x.penanda === penanda);
+    if (!s) {
+      s = { penanda, sisaButir: 0, dibukaPada: waktu };
+      k.stripTerbuka.push(s);
+    }
+    s.sisaButir += butir;
+    if (dibukaTransaksiIni && s.sisaButir >= produk.butirPerStrip) {
+      k.stripTerbuka = k.stripTerbuka.filter((x) => x !== s);
+      k.stripUtuh += 1;
+    }
+  };
+  for (const s of kemasan.dariStripTerbuka) kembali(s.penanda, s.butir, false);
+  for (const s of kemasan.stripDibuka) kembali(s.penanda, s.butir, true);
+  return k;
 }

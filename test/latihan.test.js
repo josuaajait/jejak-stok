@@ -1,27 +1,15 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { createServer } from 'node:http';
-import { bukaDb } from '../src/db.js';
-import { buatApp } from '../src/server.js';
+import { siapkanUji } from './bantu.js';
 
-let server;
-let base;
+let uji;
+let api;
 
 before(async () => {
-  server = createServer(buatApp(bukaDb(':memory:')));
-  await new Promise((r) => server.listen(0, r));
-  base = `http://localhost:${server.address().port}`;
+  uji = await siapkanUji();
+  api = uji.api;
 });
-after(() => server.close());
-
-async function api(metode, path, data) {
-  const res = await fetch(base + path, {
-    method: metode,
-    headers: { 'content-type': 'application/json' },
-    body: data && JSON.stringify(data),
-  });
-  return { status: res.status, isi: await res.json() };
-}
+after(() => uji.tutup());
 
 const ringkas = (rincian) => rincian.map((r) => [r.penanda, r.jumlah]);
 const saldoAwal = (latihan) => Object.fromEntries(latihan.kondisiAwal.map((k) => [k.penanda, [k.stripUtuh, k.totalButir]]));

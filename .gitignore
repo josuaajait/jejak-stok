@@ -1,3 +1,12 @@
 node_modules/
-data/*.db
-data/*.db-*
+# Data apotek (stok, akun, cadangan) tidak boleh masuk git.
+data/
+
+# Dokumentasi pengembangan: tetap di folder lokal, tidak masuk repo.
+AGENT.md
+BRIEF.md
+PRD.md
+PRD-v2.md
+design-system/
+.agents/
+.claude/

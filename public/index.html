@@ -15,12 +15,13 @@
 <header class="appbar" id="appbar"></header>
 
 <main class="layout">
-  <section class="card" aria-labelledby="judulTerima">
+  <section class="card" aria-labelledby="judulTerima" id="kartuTerima">
     <div class="card__header">
       <h2 class="card__title" id="judulTerima">Terima kotak</h2>
-      <p class="card__desc">Penerimaan selalu per kotak penuh.</p>
+      <p class="card__desc">Penerimaan selalu per kemasan besar penuh.</p>
     </div>
     <div class="card__body">
+      <div class="alert" id="petunjukMaster"></div>
       <form class="form" id="formTerima" novalidate>
         <div class="field">
           <label class="field__label" for="f-produkId">Produk</label>
@@ -45,9 +46,15 @@
           <p class="field__msg" id="f-kedaluwarsa-msg"></p>
         </div>
         <div class="field">
-          <label class="field__label" for="f-rak">Rak</label>
-          <input class="control data" id="f-rak" name="rak" value="R1" autocomplete="off" aria-describedby="f-rak-msg">
+          <label class="field__label" for="f-rak">Lokasi</label>
+          <select class="control data" id="f-rak" name="rak" aria-describedby="f-rak-msg"></select>
           <p class="field__msg" id="f-rak-msg"></p>
+        </div>
+        <div class="field">
+          <label class="field__label" for="f-hargaBeli">Harga beli per kemasan (Rp)</label>
+          <input class="control data" id="f-hargaBeli" name="hargaBeli" type="number" min="0" step="100" inputmode="numeric" aria-describedby="f-hargaBeli-desc f-hargaBeli-msg">
+          <p class="field__desc" id="f-hargaBeli-desc">Untuk banyak barang sekaligus, pakai halaman Penerimaan per faktur.</p>
+          <p class="field__msg" id="f-hargaBeli-msg"></p>
         </div>
         <button type="submit" class="btn btn--primary" id="tombolTerima"><span data-ikon="plus"></span>Terima kotak</button>
         <div class="alert" id="pesanTerima" role="status" aria-live="polite"></div>

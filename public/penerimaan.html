@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>JejakStok · Penerimaan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Fira+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/tokens.css">
+<link rel="stylesheet" href="/ui.css">
+</head>
+<body>
+<header class="appbar" id="appbar"></header>
+
+<main class="layout layout--penuh">
+  <section class="card" aria-labelledby="judulFaktur">
+    <div class="card__header">
+      <h1 class="card__title" id="judulFaktur">Terima barang per faktur</h1>
+      <p class="card__desc">Setiap kemasan besar mendapat penanda otomatis. Tulis penanda itu di kotak fisik sebelum disimpan di rak.</p>
+    </div>
+    <form class="card__body form" id="formFaktur" novalidate>
+      <div class="form-baris">
+        <div class="field">
+          <label class="field__label" for="f-pemasok">Pemasok (PBF)</label>
+          <select class="control" id="f-pemasok" data-kolom="pemasokId"></select>
+          <p class="field__msg" data-msg="pemasokId"></p>
+        </div>
+        <div class="field"><label class="field__label" for="f-nomor">Nomor faktur</label>
+          <input class="control data" id="f-nomor" data-kolom="nomor" autocomplete="off"><p class="field__msg" data-msg="nomor"></p></div>
+        <div class="field"><label class="field__label" for="f-tanggal">Tanggal faktur</label>
+          <input class="control data" type="date" id="f-tanggal" data-kolom="tanggal"><p class="field__msg" data-msg="tanggal"></p></div>
+      </div>
+      <details class="alasan" id="detailPemasok">
+        <summary>Pemasok belum ada? Tambah pemasok</summary>
+        <div class="form-baris">
+          <div class="field"><label class="field__label" for="p-nama">Nama pemasok</label><input class="control" id="p-nama"></div>
+          <div class="field"><label class="field__label" for="p-alamat">Alamat</label><input class="control" id="p-alamat"></div>
+          <div class="field"><label class="field__label" for="p-telepon">Telepon</label><input class="control" id="p-telepon" inputmode="tel"></div>
+        </div>
+        <div class="aksi" style="margin-top: var(--space-md)"><button type="button" class="btn btn--outline" id="tambahPemasok">Simpan pemasok</button></div>
+        <div class="alert" id="pesanPemasok" role="status" aria-live="polite"></div>
+      </details>
+
+      <h2 class="subjudul">Barang</h2>
+      <div class="rincian" id="barisFaktur"></div>
+      <button type="button" class="btn btn--tipis" id="tambahBaris"><span data-ikon="plus"></span>Tambah baris barang</button>
+      <div class="total" id="totalFaktur"></div>
+      <div class="alert" id="galatFaktur"></div>
+      <div class="aksi"><button type="submit" class="btn btn--primary" id="tombolSimpan"><span data-ikon="archive"></span>Simpan penerimaan</button></div>
+    </form>
+  </section>
+
+  <section class="card tersembunyi" id="kartuHasil" aria-labelledby="judulHasil">
+    <div class="card__header">
+      <h2 class="card__title" id="judulHasil" tabindex="-1">Tulis penanda ini di kotak fisik</h2>
+      <p class="card__desc" id="descHasil"></p>
+    </div>
+    <div class="card__body">
+      <div class="label-grid" id="labelKotak"></div>
+      <div class="aksi" style="margin-top: var(--space-xl)">
+        <button type="button" class="btn btn--outline" onclick="window.print()"><span data-ikon="receipt"></span>Cetak label</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="judulSp" id="sp">
+    <div class="card__header">
+      <h2 class="card__title" id="judulSp">Surat pesanan</h2>
+      <p class="card__desc">Satu SP untuk satu jenis (reguler, OOT, psikotropika, narkotika). SP narkotika berisi satu produk. Hanya Apoteker atau Admin yang bisa menandai SP dikirim.</p>
+    </div>
+    <div class="card__body form">
+      <form class="filter" id="formSpDefekta" novalidate>
+        <div class="field"><label class="field__label" for="sp-pemasok">Pemasok</label><select class="control" id="sp-pemasok"></select></div>
+        <div class="field"><label class="field__label" for="sp-tanggal">Tanggal</label><input class="control data" type="date" id="sp-tanggal"></div>
+        <button type="submit" class="btn btn--primary"><span data-ikon="plus"></span>Buat SP dari defekta</button>
+        <a class="tautan" href="/laporan.html#persediaan">Lihat daftar defekta</a>
+      </form>
+      <div class="alert" id="pesanSp" role="status" aria-live="polite"></div>
+      <div class="table-wrap"><table class="table" id="daftarSp"></table></div>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="judulDaftar">
+    <div class="card__header"><h2 class="card__title" id="judulDaftar">Faktur tercatat</h2></div>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th scope="col">Faktur</th><th scope="col">Pemasok</th><th scope="col" class="num">Kemasan</th><th scope="col" class="num">Total</th><th scope="col">Dicatat</th></tr></thead>
+        <tbody id="daftarFaktur"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+<script type="module" src="/penerimaan.js"></script>
+</body>
+</html>

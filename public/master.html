@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>JejakStok · Master data</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Fira+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/tokens.css">
+<link rel="stylesheet" href="/ui.css">
+</head>
+<body>
+<header class="appbar" id="appbar"></header>
+
+<main class="layout layout--penuh">
+  <section class="card" aria-labelledby="judulMaster">
+    <div class="card__header">
+      <h1 class="card__title" id="judulMaster">Master data</h1>
+      <p class="card__desc" id="descMaster"></p>
+    </div>
+    <div class="tab" role="tablist" aria-label="Bagian master data" id="tab"></div>
+
+    <!-- Produk -->
+    <div class="panel-tab tersembunyi" role="tabpanel" id="panel-produk" aria-labelledby="tab-produk">
+      <div class="table-wrap" style="border-top:0">
+        <table class="table">
+          <thead><tr><th scope="col">Produk</th><th scope="col">Golongan</th><th scope="col">Kemasan</th><th scope="col" class="num">Harga jual</th><th scope="col" class="num">Stok minimum</th></tr></thead>
+          <tbody id="daftarProduk"></tbody>
+        </table>
+      </div>
+      <form class="form card" style="padding: var(--space-xl)" id="formProduk" novalidate data-izin="master">
+        <h2 class="card__title">Tambah produk</h2>
+        <div class="field"><label class="field__label" for="p-nama">Nama dagang</label>
+          <input class="control" id="p-nama" data-kolom="nama" placeholder="mis. Amoxicillin 500 mg"><p class="field__msg" data-msg="nama"></p></div>
+        <div class="form-baris">
+          <div class="field"><label class="field__label" for="p-generik">Nama generik</label><input class="control" id="p-generik" data-kolom="namaGenerik"></div>
+          <div class="field"><label class="field__label" for="p-kekuatan">Kekuatan</label><input class="control" id="p-kekuatan" data-kolom="kekuatan" placeholder="500 mg"></div>
+        </div>
+        <div class="form-baris">
+          <div class="field"><label class="field__label" for="p-bentuk">Bentuk</label>
+            <select class="control" id="p-bentuk" data-kolom="bentuk">
+              <option>tablet</option><option>kaplet</option><option>kapsul</option><option>sirup</option><option>suspensi</option>
+              <option>salep</option><option>krim</option><option>tetes</option><option>injeksi</option><option>lainnya</option>
+            </select></div>
+          <div class="field"><label class="field__label" for="p-golongan">Golongan</label>
+            <select class="control" id="p-golongan" data-kolom="golongan"></select><p class="field__msg" data-msg="golongan"></p></div>
+        </div>
+        <fieldset class="segmen" style="gap: var(--space-md)">
+          <legend class="field__label">Kemasan bertingkat</legend>
+          <div class="form-baris">
+            <div class="field"><label class="field__label" for="p-skemasan">Kemasan besar</label><input class="control" id="p-skemasan" data-kolom="satuan.kemasan" value="kotak"></div>
+            <div class="field"><label class="field__label" for="p-sstrip">Kemasan tengah</label><input class="control" id="p-sstrip" data-kolom="satuan.strip" value="strip"></div>
+            <div class="field"><label class="field__label" for="p-sbutir">Satuan terkecil</label><input class="control" id="p-sbutir" data-kolom="satuan.butir" value="butir"></div>
+          </div>
+          <div class="form-baris">
+            <div class="field"><label class="field__label" for="p-spk" id="l-spk">Strip per kotak</label>
+              <input class="control data" id="p-spk" data-kolom="stripPerKotak" type="number" min="1" step="1" inputmode="numeric" value="10"><p class="field__msg" data-msg="stripPerKotak"></p></div>
+            <div class="field"><label class="field__label" for="p-bps" id="l-bps">Butir per strip</label>
+              <input class="control data" id="p-bps" data-kolom="butirPerStrip" type="number" min="1" step="1" inputmode="numeric" value="10"><p class="field__msg" data-msg="butirPerStrip"></p></div>
+          </div>
+          <p class="field__desc" id="ringkasKemasan"></p>
+        </fieldset>
+        <div class="form-baris">
+          <div class="field"><label class="field__label" for="p-hstrip" id="l-hstrip">Harga jual per strip (Rp)</label>
+            <input class="control data" id="p-hstrip" data-kolom="hargaJual.strip" type="number" min="0" step="100" inputmode="numeric"><p class="field__msg" data-msg="hargaJual.strip"></p></div>
+          <div class="field" id="bidangHbutir"><label class="field__label" for="p-hbutir" id="l-hbutir">Harga jual per butir (Rp)</label>
+            <input class="control data" id="p-hbutir" data-kolom="hargaJual.butir" type="number" min="0" step="50" inputmode="numeric"><p class="field__msg" data-msg="hargaJual.butir"></p></div>
+        </div>
+        <div class="field"><label class="field__label" for="p-min">Stok minimum (kemasan tengah)</label>
+          <input class="control data" id="p-min" data-kolom="stokMinimum" type="number" min="0" step="1" inputmode="numeric" value="0"><p class="field__msg" data-msg="stokMinimum"></p></div>
+        <button type="submit" class="btn btn--primary"><span data-ikon="plus"></span>Tambah produk</button>
+        <div class="alert" data-pesan role="status" aria-live="polite"></div>
+      </form>
+      <form class="form card" style="padding: var(--space-xl); grid-column: 2" id="formHarga" novalidate data-izin="master">
+        <h2 class="card__title">Ubah harga &amp; stok minimum</h2>
+        <div class="field"><label class="field__label" for="h-produk">Produk</label><select class="control" id="h-produk"></select></div>
+        <div class="form-baris">
+          <div class="field"><label class="field__label" for="h-strip" id="l-h-strip">Harga per strip</label>
+            <input class="control data" id="h-strip" data-kolom="hargaJual.strip" type="number" min="0" step="100" inputmode="numeric"><p class="field__msg" data-msg="hargaJual.strip"></p></div>
+          <div class="field" id="bidang-h-butir"><label class="field__label" for="h-butir" id="l-h-butir">Harga per butir</label>
+            <input class="control data" id="h-butir" data-kolom="hargaJual.butir" type="number" min="0" step="50" inputmode="numeric"><p class="field__msg" data-msg="hargaJual.butir"></p></div>
+        </div>
+        <div class="field"><label class="field__label" for="h-min">Stok minimum</label>
+          <input class="control data" id="h-min" data-kolom="stokMinimum" type="number" min="0" step="1" inputmode="numeric"><p class="field__msg" data-msg="stokMinimum"></p></div>
+        <p class="field__desc">Harga baru berlaku untuk penjualan berikutnya. Struk lama tetap memakai harga saat itu.</p>
+        <button type="submit" class="btn btn--primary">Simpan perubahan</button>
+        <div class="alert" data-pesan role="status" aria-live="polite"></div>
+      </form>
+    </div>
+
+    <!-- Lokasi -->
+    <div class="panel-tab tersembunyi" role="tabpanel" id="panel-lokasi" aria-labelledby="tab-lokasi">
+      <div class="table-wrap" style="border-top:0">
+        <table class="table">
+          <thead><tr><th scope="col">Kode</th><th scope="col">Nama</th><th scope="col">Jenis</th></tr></thead>
+          <tbody id="daftarLokasi"></tbody>
+        </table>
+      </div>
+      <form class="form card" style="padding: var(--space-xl)" id="formLokasi" novalidate data-izin="master">
+        <h2 class="card__title">Tambah lokasi</h2>
+        <div class="field"><label class="field__label" for="l-kode">Kode</label>
+          <input class="control data" id="l-kode" data-kolom="kode" placeholder="mis. R2" autocapitalize="characters"><p class="field__msg" data-msg="kode"></p></div>
+        <div class="field"><label class="field__label" for="l-nama">Nama</label>
+          <input class="control" id="l-nama" data-kolom="nama" placeholder="mis. Rak obat keras"><p class="field__msg" data-msg="nama"></p></div>
+        <div class="field"><label class="field__label" for="l-jenis">Jenis</label>
+          <select class="control" id="l-jenis" data-kolom="jenis"></select><p class="field__msg" data-msg="jenis"></p></div>
+        <button type="submit" class="btn btn--primary"><span data-ikon="plus"></span>Tambah lokasi</button>
+        <div class="alert" data-pesan role="status" aria-live="polite"></div>
+      </form>
+    </div>
+
+    <!-- Pengguna -->
+    <div class="panel-tab tersembunyi" role="tabpanel" id="panel-pengguna" aria-labelledby="tab-pengguna">
+      <div class="table-wrap" style="border-top:0">
+        <table class="table">
+          <thead><tr><th scope="col">Nama</th><th scope="col">Peran</th><th scope="col">Status</th><th scope="col"></th></tr></thead>
+          <tbody id="daftarPengguna"></tbody>
+        </table>
+        <div class="alert" id="pesanReset" role="status" aria-live="polite"></div>
+      </div>
+      <form class="form card" style="padding: var(--space-xl)" id="formPengguna" novalidate>
+        <h2 class="card__title">Tambah pengguna</h2>
+        <div class="field"><label class="field__label" for="u-nama">Nama lengkap</label>
+          <input class="control" id="u-nama" data-kolom="nama" autocomplete="off"><p class="field__msg" data-msg="nama"></p></div>
+        <div class="field"><label class="field__label" for="u-username">Username</label>
+          <input class="control" id="u-username" data-kolom="username" autocomplete="off" autocapitalize="none"><p class="field__msg" data-msg="username"></p></div>
+        <div class="field"><label class="field__label" for="u-peran">Peran</label>
+          <select class="control" id="u-peran" data-kolom="peran"></select><p class="field__msg" data-msg="peran"></p></div>
+        <div class="field"><label class="field__label" for="u-sandi">Kata sandi awal</label>
+          <input class="control" id="u-sandi" data-kolom="sandi" type="password" autocomplete="new-password"><p class="field__desc">Minimal 8 karakter. Berikan langsung ke orangnya.</p><p class="field__msg" data-msg="sandi"></p></div>
+        <button type="submit" class="btn btn--primary"><span data-ikon="plus"></span>Tambah pengguna</button>
+        <div class="alert" data-pesan role="status" aria-live="polite"></div>
+      </form>
+    </div>
+
+    <!-- Profil apotek -->
+    <div class="panel-tab panel-tab--penuh tersembunyi" role="tabpanel" id="panel-profil" aria-labelledby="tab-profil">
+      <form class="form" id="formProfil" novalidate style="max-width: 720px">
+        <p class="field__desc">Dipakai di kepala struk dan surat pesanan.</p>
+        <div class="form-baris">
+          <div class="field"><label class="field__label" for="a-nama">Nama apotek</label><input class="control" id="a-nama" data-kolom="nama"><p class="field__msg" data-msg="nama"></p></div>
+          <div class="field"><label class="field__label" for="a-telepon">Telepon</label><input class="control" id="a-telepon" data-kolom="telepon" inputmode="tel"></div>
+        </div>
+        <div class="field"><label class="field__label" for="a-alamat">Alamat</label><input class="control" id="a-alamat" data-kolom="alamat"></div>
+        <div class="form-baris">
+          <div class="field"><label class="field__label" for="a-sia">Nomor SIA</label><input class="control data" id="a-sia" data-kolom="nomorSia"></div>
+          <div class="field"><label class="field__label" for="a-apoteker">Apoteker penanggung jawab</label><input class="control" id="a-apoteker" data-kolom="apoteker"></div>
+          <div class="field"><label class="field__label" for="a-sipa">Nomor SIPA</label><input class="control data" id="a-sipa" data-kolom="nomorSipa"></div>
+        </div>
+        <div class="form-baris">
+          <div class="field"><label class="field__label" for="a-lebar">Lebar kertas struk</label>
+            <select class="control" id="a-lebar" data-kolom="lebarStruk" data-angka><option value="58">58 mm</option><option value="80">80 mm</option></select></div>
+          <div class="field"><label class="field__label" for="a-catatan">Catatan kaki struk</label><input class="control" id="a-catatan" data-kolom="catatanStruk"></div>
+        </div>
+        <button type="submit" class="btn btn--primary">Simpan profil</button>
+        <div class="alert" data-pesan role="status" aria-live="polite"></div>
+      </form>
+    </div>
+
+    <!-- Cadangan -->
+    <div class="panel-tab panel-tab--penuh tersembunyi" role="tabpanel" id="panel-cadangan" aria-labelledby="tab-cadangan">
+      <p class="langkah-info"><span data-ikon="info"></span><span>Data asli dicadangkan otomatis sekali sehari saat server berjalan; 14 cadangan terakhir disimpan. Simpan salinan di tempat lain (flashdisk atau cloud) secara berkala.</span></p>
+      <form class="filter" id="formFolderLuar" novalidate>
+        <div class="field" style="flex: 1 1 320px"><label class="field__label" for="c-folder">Salin juga ke folder (flashdisk / folder sinkron cloud)</label>
+          <input class="control data" id="c-folder" data-kolom="folder" placeholder="mis. E:\CadanganApotek"><p class="field__msg" data-msg="folder"></p></div>
+        <button type="submit" class="btn btn--outline">Simpan folder</button>
+      </form>
+      <div class="alert" id="statusLuar" role="status" aria-live="polite"></div>
+      <div class="aksi"><button type="button" class="btn btn--primary" id="buatCadangan"><span data-ikon="copy"></span>Buat cadangan sekarang</button></div>
+      <div class="alert" id="pesanCadangan" role="status" aria-live="polite"></div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th scope="col">Berkas</th><th scope="col">Waktu</th><th scope="col" class="num">Ukuran</th><th scope="col"></th></tr></thead>
+          <tbody id="daftarCadangan"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Audit -->
+    <div class="panel-tab panel-tab--penuh tersembunyi" role="tabpanel" id="panel-audit" aria-labelledby="tab-audit">
+      <div class="table-wrap" style="border-top:0">
+        <table class="table">
+          <thead><tr><th scope="col">Waktu</th><th scope="col">Pengguna</th><th scope="col">Mode</th><th scope="col">Aksi</th><th scope="col">Rincian</th></tr></thead>
+          <tbody id="daftarAudit"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+<script type="module" src="/master.js"></script>
+</body>
+</html>

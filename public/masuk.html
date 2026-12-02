@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>JejakStok · Masuk</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Fira+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/tokens.css">
+<link rel="stylesheet" href="/ui.css">
+</head>
+<body>
+<main class="masuk">
+  <div>
+    <div class="brand">
+      <span class="brand__logo"><span data-ikon="package"></span></span>
+      <span><span class="brand__nama">JejakStok</span><span class="brand__sub">Inventori apotek · FEFO</span></span>
+    </div>
+    <section class="card animasi-muncul" aria-labelledby="judul">
+      <div class="card__header">
+        <h1 class="card__title" id="judul">Masuk</h1>
+        <p class="card__desc" id="desc">Masuk dengan akun yang dibuat admin apotek.</p>
+      </div>
+      <div class="card__body">
+        <form class="form" id="form" novalidate>
+          <div class="field tersembunyi" id="bidangNama">
+            <label class="field__label" for="f-nama">Nama lengkap</label>
+            <input class="control" id="f-nama" name="nama" autocomplete="name" aria-describedby="f-nama-msg">
+            <p class="field__msg" id="f-nama-msg"></p>
+          </div>
+          <div class="field">
+            <label class="field__label" for="f-username">Username</label>
+            <input class="control" id="f-username" name="username" autocomplete="username" autocapitalize="none" aria-describedby="f-username-msg">
+            <p class="field__msg" id="f-username-msg"></p>
+          </div>
+          <div class="field">
+            <label class="field__label" for="f-sandi">Kata sandi</label>
+            <input class="control" id="f-sandi" name="sandi" type="password" autocomplete="current-password" aria-describedby="f-sandi-desc f-sandi-msg">
+            <p class="field__desc tersembunyi" id="f-sandi-desc">Minimal 8 karakter.</p>
+            <p class="field__msg" id="f-sandi-msg"></p>
+          </div>
+          <div class="field tersembunyi" id="bidangUlang">
+            <label class="field__label" for="f-ulang">Ulangi kata sandi</label>
+            <input class="control" id="f-ulang" name="ulang" type="password" autocomplete="new-password" aria-describedby="f-ulang-msg">
+            <p class="field__msg" id="f-ulang-msg"></p>
+          </div>
+          <button type="submit" class="btn btn--primary" id="tombol">Masuk</button>
+          <div class="alert" id="pesan" role="status" aria-live="polite"></div>
+        </form>
+      </div>
+    </section>
+  </div>
+</main>
+<script type="module" src="/masuk.js"></script>
+</body>
+</html>

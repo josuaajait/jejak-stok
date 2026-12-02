@@ -1,8 +1,10 @@
 import { transaksi, TANGGAL_SIMULASI_AWAL } from './db.js';
+import { isiDataSintetis } from './sintetis.js';
 
 // Kondisi awal dari PRD. B selalu lebih dekat kedaluwarsa daripada A.
 // Konversi demo: 10 strip per kotak, 10 butir per strip.
-export const PRODUK = { nama: 'Paracetamol 500 mg', stripPerKotak: 10, butirPerStrip: 10 };
+export const PRODUK = { nama: 'Paracetamol 500 mg', stripPerKotak: 10, butirPerStrip: 10, hargaJual: { strip: 5000, butir: 600 } };
+const HARGA_BELI_KOTAK = 40000;
 const A = { penanda: 'A', lot: 'LOT-A-2711', kedaluwarsa: '2027-11-30', rak: 'R1' };
 const B = { penanda: 'B', lot: 'LOT-B-2706', kedaluwarsa: '2027-06-30', rak: 'R1' };
 
@@ -48,24 +50,38 @@ export const SKENARIO = {
 };
 // U4 memakai kondisi awal U3; yang berbeda adalah pengambilan aktual petugas.
 SKENARIO.U4 = { ...SKENARIO.U3, judul: 'Kondisi U3; petugas ternyata mengambil B 2 dan A 3 butir' };
+// Bukan skenario praktikum: apotek contoh berisi katalog obat Fornas, faktur, dan struk sintetis.
+SKENARIO.SINTETIS = { judul: 'Apotek contoh: 28 obat generik Fornas, faktur, dan struk sintetis', sintetis: true };
 
 // Hapus seluruh stok lalu pasang kondisi awal skenario. Hanya untuk praktikum.
 export function muatSkenario(db, nama) {
   const s = SKENARIO[nama];
   if (!s) return null;
-  return transaksi(db, () => {
-    db.exec('DELETE FROM rincian_penjualan; DELETE FROM penjualan; DELETE FROM strip_terbuka; DELETE FROM kotak; DELETE FROM produk; DELETE FROM sqlite_sequence;');
+  // Pengaman kedua (selain rute API): skenario menghapus seluruh stok, jadi tidak pernah boleh di data asli.
+  if (db.mode === 'utama') throw new Error('Skenario hanya boleh dimuat di sandbox');
+  const kosongkan = () => {
+    db.exec(`DELETE FROM retur_penjualan; DELETE FROM rincian_penjualan; DELETE FROM baris_penjualan; DELETE FROM penjualan;
+      DELETE FROM strip_terbuka; DELETE FROM kotak; DELETE FROM faktur; DELETE FROM produk; DELETE FROM lokasi;
+      DELETE FROM sqlite_sequence WHERE name NOT IN ('audit', 'pemasok');`);
     db.prepare("UPDATE pengaturan SET nilai = ? WHERE kunci = 'tanggal_simulasi'").run(TANGGAL_SIMULASI_AWAL);
+  };
+  if (s.sintetis) {
+    transaksi(db, kosongkan);
+    return { nama, judul: s.judul, ...isiDataSintetis(db) };
+  }
+  return transaksi(db, () => {
+    kosongkan();
+    db.prepare("INSERT INTO lokasi (kode, nama, jenis) VALUES ('R1', 'Rak obat bebas 1', 'rak')").run();
     const produkId = Number(db.prepare(
-      'INSERT INTO produk (nama, strip_per_kotak, butir_per_strip) VALUES (?, ?, ?)',
-    ).run(PRODUK.nama, PRODUK.stripPerKotak, PRODUK.butirPerStrip).lastInsertRowid);
+      'INSERT INTO produk (nama, strip_per_kotak, butir_per_strip, harga_jual_strip, harga_jual_butir) VALUES (?, ?, ?, ?, ?)',
+    ).run(PRODUK.nama, PRODUK.stripPerKotak, PRODUK.butirPerStrip, PRODUK.hargaJual.strip, PRODUK.hargaJual.butir).lastInsertRowid);
 
     s.kotak.forEach((k, i) => {
       const diterima = `2026-11-${String(10 + i).padStart(2, '0')}T08:00:00.000Z`;
       const kotakId = Number(db.prepare(`
-        INSERT INTO kotak (produk_id, penanda, lot, kedaluwarsa, rak, strip_utuh, strip_dibuka, diterima_pada)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
-        .run(produkId, k.penanda, k.lot, k.kedaluwarsa, k.rak, k.stripUtuh, (k.stripTerbuka ?? []).length, diterima)
+        INSERT INTO kotak (produk_id, penanda, lot, kedaluwarsa, rak, strip_utuh, strip_dibuka, diterima_pada, harga_beli)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .run(produkId, k.penanda, k.lot, k.kedaluwarsa, k.rak, k.stripUtuh, (k.stripTerbuka ?? []).length, diterima, HARGA_BELI_KOTAK)
         .lastInsertRowid);
       (k.stripTerbuka ?? []).forEach((st, j) => {
         db.prepare('INSERT INTO strip_terbuka (kotak_id, penanda, sisa_butir, dibuka_pada) VALUES (?, ?, ?, ?)')

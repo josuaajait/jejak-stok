@@ -1,27 +1,15 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { createServer } from 'node:http';
-import { bukaDb } from '../src/db.js';
-import { buatApp } from '../src/server.js';
+import { siapkanUji } from './bantu.js';
 
-let server;
-let base;
+let uji;
+let api;
 
 before(async () => {
-  server = createServer(buatApp(bukaDb(':memory:')));
-  await new Promise((r) => server.listen(0, r));
-  base = `http://localhost:${server.address().port}`;
+  uji = await siapkanUji();
+  api = uji.api;
 });
-after(() => server.close());
-
-async function api(metode, path, data) {
-  const res = await fetch(base + path, {
-    method: metode,
-    headers: { 'content-type': 'application/json' },
-    body: data && JSON.stringify(data),
-  });
-  return { status: res.status, isi: await res.json() };
-}
+after(() => uji.tutup());
 
 test('daftar skenario bisa dibaca', async () => {
   const { status, isi } = await api('GET', '/api/skenario');
@@ -36,7 +24,7 @@ test('U1 lewat API: terima B, prioritas pindah ke B, A tetap 5 strip lot asal, t
   assert.equal(awal.totalLayak.stripUtuh, 5);
 
   const terima = await api('POST', '/api/penerimaan', {
-    produkId: sk.produkId, penanda: 'B', lot: 'LOT-B-2706', kedaluwarsa: '2027-06-30', rak: 'R1',
+    produkId: sk.produkId, penanda: 'B', lot: 'LOT-B-2706', kedaluwarsa: '2027-06-30', rak: 'R1', hargaBeli: 40000,
   });
   assert.equal(terima.status, 201);
   assert.equal(terima.isi.stripUtuh, 10);
@@ -55,13 +43,13 @@ test('U1 lewat API: terima B, prioritas pindah ke B, A tetap 5 strip lot asal, t
 test('penanda kotak ganda ditolak, data tidak lengkap dijelaskan', async () => {
   const { isi: sk } = await api('POST', '/api/skenario/U1');
   const ganda = await api('POST', '/api/penerimaan', {
-    produkId: sk.produkId, penanda: 'A', lot: 'LOT-X', kedaluwarsa: '2027-01-01', rak: 'R1',
+    produkId: sk.produkId, penanda: 'A', lot: 'LOT-X', kedaluwarsa: '2027-01-01', rak: 'R1', hargaBeli: 40000,
   });
   assert.equal(ganda.status, 409);
 
   const kurang = await api('POST', '/api/penerimaan', { produkId: sk.produkId, kedaluwarsa: '2027-02-30' });
   assert.equal(kurang.status, 400);
-  assert.equal(kurang.isi.rincian.length, 4);
+  assert.equal(kurang.isi.rincian.length, 5, 'penanda, lot, kedaluwarsa, lokasi, harga beli');
 
   const rak = (await api('GET', `/api/rak?produkId=${sk.produkId}`)).isi;
   assert.equal(rak.kotak.length, 1);

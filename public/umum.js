@@ -37,9 +37,13 @@ export async function api(metode, path, data) {
   const res = await fetch(path, {
     method: metode,
     headers: { 'content-type': 'application/json' },
-    body: data && JSON.stringify(data),
+    body: data === undefined ? undefined : JSON.stringify(data),
   });
   const isi = await res.json();
+  if (res.status === 401 && !location.pathname.startsWith('/masuk')) {
+    location.href = `/masuk.html?kembali=${encodeURIComponent(location.pathname + location.search)}`;
+    return new Promise(() => {}); // berhenti di sini sampai halaman berpindah
+  }
   if (!res.ok) throw Object.assign(new Error(isi.galat), { status: res.status, rincian: isi.rincian ?? [] });
   return isi;
 }
@@ -54,25 +58,74 @@ export function formatWaktu(iso) {
   return new Date(iso).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'medium' });
 }
 
+export const rupiah = (n) => `${Number(n ?? 0) < 0 ? '−' : ''}Rp${Math.abs(Number(n ?? 0)).toLocaleString('id-ID')}`;
+
+// Unduh tabel sebagai CSV (dibuka di Excel/Sheets). baris: array objek; kolom: [[judul, fn(baris)]].
+export function unduhCsv(namaBerkas, kolom, baris) {
+  const sel = (v) => `"${String(v ?? '').replaceAll('"', '""')}"`;
+  const isi = [kolom.map(([j]) => sel(j)).join(';'), ...baris.map((b) => kolom.map(([, f]) => sel(f(b))).join(';'))].join('\r\n');
+  const url = URL.createObjectURL(new Blob(['\ufeff' + isi], { type: 'text/csv;charset=utf-8' }));
+  const a = Object.assign(document.createElement('a'), { href: url, download: namaBerkas });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function formatTanggal(ymd) {
+  return new Date(`${ymd}T00:00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
 const HALAMAN = [
-  { id: 'rak', href: '/', label: 'Rak', ikon: 'shelf' },
-  { id: 'kasir', href: '/kasir.html', label: 'Kasir', ikon: 'cart' },
-  { id: 'riwayat', href: '/riwayat.html', label: 'Riwayat', ikon: 'history' },
-  { id: 'latihan', href: '/latihan.html', label: 'Latihan', ikon: 'cap' },
+  { id: 'rak', href: '/', label: 'Rak', ikon: 'shelf', izin: ['lihat'] },
+  { id: 'kasir', href: '/kasir.html', label: 'Kasir', ikon: 'cart', izin: ['penjualan'] },
+  { id: 'penerimaan', href: '/penerimaan.html', label: 'Penerimaan', ikon: 'archive', izin: ['penerimaan'] },
+  { id: 'stok', href: '/stok.html', label: 'Stok', ikon: 'shelf', izin: ['opname', 'penerimaan'] },
+  { id: 'riwayat', href: '/riwayat.html', label: 'Riwayat', ikon: 'history', izin: ['lihat'] },
+  { id: 'laporan', href: '/laporan.html', label: 'Laporan', ikon: 'layers', izin: ['lihat'] },
+  { id: 'latihan', href: '/latihan.html', label: 'Latihan', ikon: 'cap', izin: ['latihan'] },
+  { id: 'master', href: '/master.html', label: 'Master data', ikon: 'package', izin: ['master', 'pengguna', 'cadangan', 'audit'] },
 ];
 
-// App bar bersama: navigasi, tanggal simulasi, dan pemuat skenario.
+// App bar bersama: navigasi, pengguna, mode data asli/sandbox, dan (hanya di sandbox) tanggal & skenario.
+// Mengembalikan sesi agar halaman bisa menyesuaikan diri dengan peran.
 export async function pasangAppbar({ aktif, saatBerubah }) {
+  const sesi = await api('GET', '/api/sesi');
+  if (!sesi.masuk) {
+    location.href = `/masuk.html?kembali=${encodeURIComponent(location.pathname + location.search)}`;
+    return new Promise(() => {});
+  }
+  // Sandi sementara dari reset admin harus diganti dulu.
+  if (sesi.pengguna.wajibGantiSandi && aktif !== 'akun') {
+    location.href = '/akun.html';
+    return new Promise(() => {});
+  }
+  const sandbox = sesi.mode === 'sandbox';
+  document.documentElement.dataset.mode = sesi.mode;
   const el = $('appbar');
-  el.innerHTML = `<div class="appbar__inner">
+  el.innerHTML = `
+  ${sandbox ? `<div class="pita-sandbox" role="note">${ikon('alert')}<b>SANDBOX</b><span>Semua perubahan di sini tidak memengaruhi stok asli.</span></div>` : ''}
+  <div class="appbar__inner">
     <a class="brand" href="/">
       <span class="brand__logo">${ikon('package')}</span>
       <span><span class="brand__nama">JejakStok</span><span class="brand__sub">Inventori apotek · FEFO</span></span>
     </a>
     <nav class="nav" aria-label="Halaman">
-      ${HALAMAN.map((h) => `<a href="${h.href}" ${h.id === aktif ? 'aria-current="page"' : ''}>${ikon(h.ikon)}${h.label}</a>`).join('')}
+      ${HALAMAN.filter((h) => h.izin.some((i) => sesi.izin.includes(i)))
+    .map((h) => `<a href="${h.href}" ${h.id === aktif ? 'aria-current="page"' : ''}>${ikon(h.ikon)}${h.label}</a>`).join('')}
     </nav>
+    <div class="pengguna">
+      <a class="pengguna__nama" href="/akun.html" title="Akun saya">${esc(sesi.pengguna.nama)}<span class="pengguna__peran">${esc(sesi.peranLabel)}</span></a>
+      <button type="button" class="btn btn--outline btn--kecil" id="tombolKeluar">Keluar</button>
+    </div>
+  </div>
+  <div class="appbar__inner appbar__bawah">
+    <div class="segmen__pilihan segmen--mode" role="radiogroup" aria-label="Mode data">
+      <label><input type="radio" name="mode" value="utama" ${sandbox ? '' : 'checked'}>${ikon('check')}Data asli</label>
+      <label><input type="radio" name="mode" value="sandbox" ${sandbox ? 'checked' : ''}>${ikon('copy')}Sandbox</label>
+    </div>
     <div class="toolbar">
+      ${sandbox ? `
       <div class="field">
         <label class="field__label" for="tanggal">Tanggal simulasi</label>
         <input class="control data" type="date" id="tanggal" aria-describedby="tanggal-desc">
@@ -82,12 +135,29 @@ export async function pasangAppbar({ aktif, saatBerubah }) {
         <label class="field__label" for="skenario">Skenario</label>
         <select class="control" id="skenario"></select>
       </div>
-      <button type="button" class="btn btn--outline" id="muatSkenario">${ikon('rotate')}Muat ulang</button>
+      <button type="button" class="btn btn--outline" id="muatSkenario">${ikon('rotate')}Muat skenario</button>
+      <button type="button" class="btn btn--outline" id="resetSandbox">${ikon('copy')}Salin ulang data asli</button>`
+    : '<p class="tanggal-hari-ini" id="tanggalHariIni"></p>'}
     </div>
   </div>
   <div class="alert" id="pesanGlobal" role="status" aria-live="polite"></div>`;
 
-  const [skenario, pengaturan] = await Promise.all([api('GET', '/api/skenario'), api('GET', '/api/pengaturan')]);
+  $('tombolKeluar').onclick = async () => {
+    await api('POST', '/api/keluar', {});
+    location.href = '/masuk.html';
+  };
+  el.querySelectorAll('input[name="mode"]').forEach((r) => r.addEventListener('change', async () => {
+    await api('PUT', '/api/mode', { mode: r.value });
+    location.reload();
+  }));
+
+  const pengaturan = await api('GET', '/api/pengaturan');
+  if (!sandbox) {
+    $('tanggalHariIni').innerHTML = `${ikon('clock')}<span>Kelayakan stok dihitung per hari ini, <b>${esc(formatTanggal(pengaturan.tanggalSimulasi))}</b></span>`;
+    return sesi;
+  }
+
+  const skenario = await api('GET', '/api/skenario');
   $('skenario').innerHTML = skenario
     .map((s) => `<option value="${s.nama}">${s.nama} · ${esc(s.judul)}</option>`).join('');
   $('skenario').value = sessionStorageGet('skenario') ?? 'U1';
@@ -104,50 +174,69 @@ export async function pasangAppbar({ aktif, saatBerubah }) {
   };
   $('muatSkenario').onclick = async () => {
     const nama = $('skenario').value;
-    if (!confirm(`Muat ulang skenario ${nama}? Semua stok dan riwayat penjualan diganti kondisi awal skenario.`)) return;
-    const hasil = await api('POST', `/api/skenario/${nama}`);
+    if (!confirm(`Muat skenario ${nama} di sandbox? Isi sandbox diganti kondisi awal skenario. Data asli tidak tersentuh.`)) return;
+    const hasil = await api('POST', `/api/skenario/${nama}`, {});
     sessionStorageSet('skenario', nama);
     $('tanggal').value = (await api('GET', '/api/pengaturan')).tanggalSimulasi;
     tampilPesan($('pesanGlobal'), 'ok', `Skenario ${nama} dimuat: ${hasil.judul}`);
     await saatBerubah?.();
   };
+  $('resetSandbox').onclick = async () => {
+    if (!confirm('Salin ulang data asli ke sandbox? Semua percobaan di sandbox diganti salinan data asli saat ini.')) return;
+    await api('POST', '/api/sandbox/reset', {});
+    $('tanggal').value = (await api('GET', '/api/pengaturan')).tanggalSimulasi;
+    tampilPesan($('pesanGlobal'), 'ok', 'Sandbox berisi salinan data asli terbaru.');
+    await saatBerubah?.();
+  };
+  return sesi;
 }
 
 function sessionStorageGet(k) { try { return sessionStorage.getItem(k); } catch { return null; } }
 function sessionStorageSet(k, v) { try { sessionStorage.setItem(k, v); } catch { /* abaikan */ } }
 
-// Struk + rincian pengeluaran dari satu transaksi (kasir dan riwayat).
+// Struk (harga, total, pembayaran, resep, retur) + rincian pengeluaran per kotak (kasir dan riwayat).
 export function htmlTransaksi(t) {
-  const usulan = t.usulanFefo.map((r) => `${r.penanda} ${r.jumlah}`).join(', ') || '—';
+  const metode = { tunai: 'Tunai', nontunai: 'Non-tunai' }[t.metodeBayar] ?? t.metodeBayar;
+  const resep = t.resep ? `<p class="struk__resep">Resep ${esc(t.resep.nomor)} · ${esc(t.resep.dokter)} · ${esc(formatTanggal(t.resep.tanggal))}${t.resep.pasien ? ` · Pasien ${esc(t.resep.pasien)}, ${esc(t.resep.alamat)}` : ''}</p>` : '';
+  const koreksi = t.baris.filter((b) => b.dikoreksi);
   return `
-    <div class="struk">
+    ${t.status === 'diretur' ? `<div class="alert alert--peringatan">${ikon('rotate')}<span><b>Diretur</b> ${esc(formatWaktu(t.retur.waktu))} oleh ${esc(t.retur.oleh ?? '—')}: ${esc(t.retur.alasan)}. Isi sudah kembali ke kotak asal.</span></div>` : ''}
+    <div class="struk${t.status === 'diretur' ? ' is-diretur' : ''}">
       <div class="struk__kepala">
         <span class="data struk__nomor">${esc(t.nomor)}</span>
-        <span class="muted">${esc(formatWaktu(t.disimpanPada))}</span>
+        <span class="muted">${esc(formatWaktu(t.disimpanPada))}${t.dicatatOleh ? ` · ${esc(t.dicatatOleh)}` : ''}</span>
       </div>
       <table class="struk__baris">
-        <thead><tr><th scope="col">Produk</th><th scope="col" class="num">Jumlah</th></tr></thead>
-        <tbody>${t.struk.map((b) => `<tr><td>${esc(b.produk)}</td><td class="num">${b.jumlah} ${esc(b.satuan)}</td></tr>`).join('')}</tbody>
+        <thead><tr><th scope="col">Produk</th><th scope="col" class="num">Jumlah</th><th scope="col" class="num">Harga</th><th scope="col" class="num">Subtotal</th></tr></thead>
+        <tbody>${t.struk.map((b) => `<tr><td>${esc(b.produk)}</td><td class="num">${b.jumlah} ${esc(b.satuanLabel ?? b.satuan)}</td>
+          <td class="num">${rupiah(b.hargaSatuan)}</td><td class="num">${rupiah(b.subtotal)}</td></tr>`).join('')}</tbody>
+        <tfoot>
+          <tr class="struk__total"><td colspan="3">Total</td><td class="num">${rupiah(t.total)}</td></tr>
+          <tr><td colspan="3">${esc(metode)}${t.metodeBayar === 'tunai' ? ' · dibayar' : ''}</td><td class="num">${rupiah(t.dibayar)}</td></tr>
+          ${t.kembalian ? `<tr><td colspan="3">Kembalian</td><td class="num">${rupiah(t.kembalian)}</td></tr>` : ''}
+        </tfoot>
       </table>
+      ${resep}
     </div>
     <h3 class="subjudul">Rincian pengeluaran per kotak</h3>
     <div class="table-wrap">
       <table class="table">
         <thead><tr>
-          <th scope="col">Kotak · lot · rak</th><th scope="col">Kedaluwarsa</th>
+          <th scope="col">Produk</th><th scope="col">Kotak · lot · rak</th><th scope="col">Kedaluwarsa</th>
           <th scope="col" class="num">Keluar</th><th scope="col">Perubahan kemasan</th>
         </tr></thead>
-        <tbody>${t.rincian.map((r) => `<tr>
+        <tbody>${t.baris.flatMap((b) => b.rincian.map((r) => `<tr>
+          <td data-label="Produk">${esc(b.produk)}</td>
           <td data-label="Kotak"><span class="kotak-id">${esc(r.penanda)}</span><span class="sub data nowrap">${esc(r.lot)} · ${esc(r.rak)}</span></td>
           <td class="data nowrap" data-label="Kedaluwarsa">${esc(r.kedaluwarsa)}</td>
-          <td class="num" data-label="Keluar">${r.jumlah} ${esc(r.satuan)}</td>
+          <td class="num" data-label="Keluar">${r.jumlah} ${esc(r.satuanLabel ?? r.satuan)}</td>
           <td data-label="Kemasan">${esc(r.keterangan)}</td>
-        </tr>`).join('')}</tbody>
+        </tr>`)).join('')}</tbody>
       </table>
     </div>
-    <p class="catatan">${t.dikoreksi
-      ? `${ikon('alert')}<span><b>Dikoreksi dari usulan FEFO</b> (${esc(usulan)}) sesuai pengambilan aktual.</span>`
-      : `${ikon('check')}<span>Sesuai usulan FEFO.</span>`}</p>`;
+    <p class="catatan">${koreksi.length
+      ? `${ikon('alert')}<span><b>Dikoreksi dari usulan FEFO</b> sesuai pengambilan aktual: ${koreksi.map((b) => `${esc(b.produk)} (usulan ${esc(b.usulanFefo.map((r) => `${r.penanda} ${r.jumlah}`).join(', ') || '—')})`).join('; ')}.</span>`
+      : `${ikon('check')}<span>Semua baris sesuai usulan FEFO.</span>`}</p>`;
 }
 
 /* ---------- Gambar kemasan ---------- */
@@ -157,6 +246,8 @@ const STATUS_KOTAK = {
   antre: { label: 'Antre', ikon: 'clock' },
   'tidak layak': { label: 'Tidak layak', ikon: 'calendarX' },
   habis: { label: 'Habis', ikon: 'minus' },
+  gudang: { label: 'Di gudang', ikon: 'archive' },
+  opname: { label: 'Sedang opname', ikon: 'clock' },
 };
 export const kelasStatus = (status) => status.replace(' ', '-');
 export function badgeStatus(status) {
@@ -211,8 +302,8 @@ export function htmlKotak(k, produk, opsi = {}) {
     <div class="slot-strip" style="--kolom:${Math.min(n, 10)}" role="img" aria-label="${esc(aria)}">${slot}</div>
     ${butir ? `<div class="butir-daftar">${butir}</div>` : ''}
     <div class="kotak__angka">
-      <span><b class="data">${k.stripUtuh}</b> strip utuh</span>
-      <span><b class="data">${totalButir}</b> butir</span>
+      <span><b class="data">${k.stripUtuh}</b> ${esc(produk.satuan?.strip ?? 'strip')} utuh</span>
+      <span><b class="data">${totalButir}</b> ${esc(produk.satuan?.butir ?? 'butir')}</span>
     </div>
     ${catatan ? `<p class="kotak__catatan">${catatan}</p>` : ''}
   </article>`;

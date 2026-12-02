@@ -1,30 +1,19 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { createServer } from 'node:http';
 import { randomUUID } from 'node:crypto';
-import { bukaDb } from '../src/db.js';
-import { buatApp } from '../src/server.js';
+import { siapkanUji } from './bantu.js';
 import { simpanPenjualan } from '../src/kasir.js';
 
-const db = bukaDb(':memory:');
-let server;
-let base;
+let db;
+let uji;
+let api;
 
 before(async () => {
-  server = createServer(buatApp(db));
-  await new Promise((r) => server.listen(0, r));
-  base = `http://localhost:${server.address().port}`;
+  uji = await siapkanUji();
+  api = uji.api;
+  db = uji.db();
 });
-after(() => server.close());
-
-async function api(metode, path, data) {
-  const res = await fetch(base + path, {
-    method: metode,
-    headers: { 'content-type': 'application/json' },
-    body: data && JSON.stringify(data),
-  });
-  return { status: res.status, isi: await res.json() };
-}
+after(() => uji.tutup());
 
 async function muat(skenario) {
   return (await api('POST', `/api/skenario/${skenario}`)).isi.produkId;
@@ -54,7 +43,8 @@ test('U2 · jual 3 strip sesuai usulan: struk 1 baris, rincian B 2 + A 1, saldo 
 
   const r = await api('POST', '/api/penjualan', pesanan(id, 3, 'strip', [['B', 2], ['A', 1]]));
   assert.equal(r.status, 201);
-  assert.deepEqual(r.isi.struk, [{ produk: 'Paracetamol 500 mg', jumlah: 3, satuan: 'strip' }]);
+  assert.deepEqual(r.isi.struk.map(({ produk, jumlah, satuan, hargaSatuan, subtotal }) => ({ produk, jumlah, satuan, hargaSatuan, subtotal })),
+    [{ produk: 'Paracetamol 500 mg', jumlah: 3, satuan: 'strip', hargaSatuan: 5000, subtotal: 15000 }]);
   assert.deepEqual(ringkas(r.isi.rincian), [['B', 2], ['A', 1]]);
   assert.equal(r.isi.rincian[0].lot, 'LOT-B-2706');
   assert.equal(r.isi.dikoreksi, false);
@@ -86,7 +76,8 @@ test('U4 · koreksi ke pengambilan aktual B 2 + A 3: struk tetap 5 butir, sisa B
 
   const r = await api('POST', '/api/penjualan', pesanan(id, 5, 'butir', [['B', 2], ['A', 3]]));
   assert.equal(r.status, 201);
-  assert.deepEqual(r.isi.struk, [{ produk: 'Paracetamol 500 mg', jumlah: 5, satuan: 'butir' }]);
+  assert.deepEqual(r.isi.struk.map(({ produk, jumlah, satuan, subtotal }) => ({ produk, jumlah, satuan, subtotal })),
+    [{ produk: 'Paracetamol 500 mg', jumlah: 5, satuan: 'butir', subtotal: 3000 }]);
   assert.deepEqual(ringkas(r.isi.rincian), [['B', 2], ['A', 3]]);
   assert.deepEqual(ringkas(r.isi.usulanFefo), [['B', 3], ['A', 2]]);
   assert.equal(r.isi.dikoreksi, true);
