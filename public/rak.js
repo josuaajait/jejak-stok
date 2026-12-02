@@ -87,9 +87,9 @@ function barisKotak(k) {
     <td class="num" data-label="Urutan FEFO">${k.urutanFefo ?? '—'}</td>
     <td data-label="Kotak"><span class="kotak-id">${esc(k.penanda)}</span><span class="sub data nowrap">${esc(k.lot)} · ${esc(k.rak)}</span></td>
     <td class="nowrap data" data-label="Kedaluwarsa">${esc(k.kedaluwarsa)}</td>
-    <td class="num" data-label="Strip utuh">${k.stripUtuh}</td>
+    <td class="num" data-label="Strip utuh">${k.stripUtuh ?? '—'}</td>
     <td data-label="Strip terbuka">${strip}</td>
-    <td class="num" data-label="Total butir">${k.totalButir}</td>
+    <td class="num" data-label="Total butir">${k.totalButir ?? '—'}</td>
     <td data-label="Status"><span class="badge badge--${kelas(k.status)}">${ikon(s.ikon)}${s.label}</span>
       ${k.alasanDilewati && k.status !== 'habis' ? `<span class="sub">${esc(k.alasanDilewati)}</span>` : ''}</td>
   </tr>`;
@@ -140,11 +140,14 @@ async function muatRak() {
     </div>`;
 
   $('rakVisual').innerHTML = r.kotak.length
-    ? r.kotak.map((k, i) => htmlKotak(k, r.produk, {
+    ? r.kotak.map((k, i) => (k.disembunyikan ? `<article class="kotak is-opname" data-penanda="${esc(k.penanda)}">
+        <div class="kotak__kepala"><div class="kotak__identitas"><span class="kotak__id">${esc(k.penanda)}</span>
+          <span class="kotak__lot data">${esc(k.lot)} · ${esc(k.rak)}<br>exp ${esc(k.kedaluwarsa)}</span></div></div>
+        <p class="kotak__catatan">${ikon('clock')} Sedang stok opname. Isi disembunyikan sampai opname disetujui.</p></article>` : htmlKotak(k, r.produk, {
       status: k.status,
       pita: k.status === 'prioritas' ? 'Ambil dari sini' : null,
       catatan: k.alasanDilewati && k.status !== 'habis' ? esc(k.alasanDilewati) : '',
-    }).replace('<article ', `<article style="--i:${i}" `)).join('')
+    }).replace('<article ', `<article style="--i:${i}" `))).join('')
     : '<div class="empty">Belum ada kotak di rak. Terima kotak pertama lewat formulir.</div>';
   sigSebelum = tandaiPerubahan($('rakVisual'), sigSebelum);
 

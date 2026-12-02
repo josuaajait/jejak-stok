@@ -86,6 +86,9 @@ export function buatApp({ dataDir }) {
     ['POST', '/api/setup', null, async ({ req, res }) => {
       if (adaPengguna(utama)) throw new GalatPengguna(409, 'Akun admin pertama sudah dibuat. Silakan masuk.');
       const isi = await bacaJson(req);
+      // Periksa ulang setelah await: permintaan lain bisa sudah membuat admin selama isi dibaca.
+      // Dari sini sampai buatPengguna tidak ada await, jadi tidak bisa disela.
+      if (adaPengguna(utama)) throw new GalatPengguna(409, 'Akun admin pertama sudah dibuat. Silakan masuk.');
       const admin = buatPengguna(utama, { ...isi, peran: 'admin' });
       const m = masuk(utama, isi, { ip: req.socket.remoteAddress });
       catatAudit(utama, { pengguna: admin, mode: 'utama' }, 'buat admin pertama', { username: admin.username });
@@ -195,7 +198,7 @@ export function buatApp({ dataDir }) {
       catat('terima kotak', { kotak: k.penanda, lot: k.lot, kedaluwarsa: k.kedaluwarsa, lokasi: k.rak });
       return new Dibuat(k);
     }],
-    ['GET', '/api/rak', 'lihat', ({ db, url }) => lihatRak(db, Number(url.searchParams.get('produkId')))],
+    ['GET', '/api/rak', 'lihat', ({ db, sesi, url }) => lihatRak(db, Number(url.searchParams.get('produkId')), { tampilTerkunci: boleh(sesi, 'setujui') })],
     ['GET', '/api/pengaturan', 'lihat', ({ db, sesi }) => ({ tanggalSimulasi: ambilTanggalSimulasi(db), mode: sesi.mode })],
     ['PUT', '/api/pengaturan', 'sandbox', async ({ req, db, catat }) => {
       const tanggalSimulasi = aturTanggalSimulasi(db, (await bacaJson(req)).tanggalSimulasi);
@@ -231,7 +234,8 @@ export function buatApp({ dataDir }) {
     }],
 
     /* ---------- Kartu stok dan laporan ---------- */
-    ['GET', '/api/kartu-stok', 'lihat', ({ db, url }) => kartuStok(db, Number(url.searchParams.get('produkId')), {
+    ['GET', '/api/kartu-stok', 'lihat', ({ db, sesi, url }) => kartuStok(db, Number(url.searchParams.get('produkId')), {
+      tolakBilaTerkunci: !boleh(sesi, 'setujui'),
       dari: url.searchParams.get('dari') || undefined, sampai: url.searchParams.get('sampai') || undefined,
     })],
     ['GET', '/api/laporan/penjualan', 'laporan', ({ db, url }) => laporanPenjualan(db, {
@@ -274,13 +278,15 @@ export function buatApp({ dataDir }) {
 
     /* ---------- Pindah lokasi, retur pemasok, pemusnahan ---------- */
     // Semua kotak berisi lintas produk (untuk pindah lokasi, retur pemasok, pemusnahan).
-    ['GET', '/api/kotak', 'lihat', ({ db }) => {
+    ['GET', '/api/kotak', 'lihat', ({ db, sesi }) => {
+      const sembunyi = !boleh(sesi, 'setujui');
       const tanggal = ambilTanggalSimulasi(db);
       return daftarProduk(db).flatMap((p) => muatKotak(db, p.id).map((k) => ({
         penanda: k.penanda, produk: p.nama, golongan: p.golongan, lot: k.lot, kedaluwarsa: k.kedaluwarsa, rak: k.rak,
         stripUtuh: k.stripUtuh, butir: totalButir(k, p), satuan: p.satuan, layak: layak(k, tanggal), terkunci: k.terkunci,
         nilai: Math.round((k.hargaBeli * totalButir(k, p)) / (p.stripPerKotak * p.butirPerStrip)),
-      }))).filter((k) => k.butir > 0).sort((a, b) => a.kedaluwarsa.localeCompare(b.kedaluwarsa));
+      }))).filter((k) => k.butir > 0)
+        .map((k) => (sembunyi && k.terkunci ? { ...k, stripUtuh: null, butir: null, nilai: null } : k)).sort((a, b) => a.kedaluwarsa.localeCompare(b.kedaluwarsa));
     }],
     ['POST', '/api/pindah', 'penerimaan', async ({ req, db, sesi, catat }) => {
       const hasil = pindahKotak(db, await bacaJson(req), sesi.pengguna);

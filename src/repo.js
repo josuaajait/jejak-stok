@@ -224,10 +224,15 @@ export function terimaKotak(db, masukan, oleh = null) {
   });
 }
 
-export function lihatRak(db, produkId) {
+export function lihatRak(db, produkId, { tampilTerkunci = true } = {}) {
   const produk = ambilProduk(db, produkId);
-  return {
-    produk,
-    ...tampilanRak(muatKotak(db, produkId), produk, { tanggalSimulasi: ambilTanggalSimulasi(db) }),
-  };
+  const rak = tampilanRak(muatKotak(db, produkId), produk, { tanggalSimulasi: ambilTanggalSimulasi(db) });
+  if (!tampilTerkunci) rak.kotak = rak.kotak.map(sembunyikanIsi);
+  return { produk, ...rak };
+}
+
+// Hitungan opname harus buta: penghitung tidak boleh melihat isi kotak di lokasi yang sedang diopname.
+export function sembunyikanIsi(k) {
+  if (!k.terkunci) return k;
+  return { ...k, stripUtuh: null, stripTerbuka: [], totalButir: null, disembunyikan: true };
 }

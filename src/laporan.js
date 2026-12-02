@@ -133,6 +133,9 @@ export function laporanPersediaan(db) {
 export function kartuStok(db, produkId, masukan = {}) {
   const p = ambilProduk(db, produkId);
   const kotak = muatKotak(db, produkId);
+  if (masukan.tolakBilaTerkunci && kotak.some((k) => k.terkunci)) {
+    throw new GalatPengguna(409, 'Kartu stok produk ini ditutup selama stok opname berjalan agar hitungan tetap buta.');
+  }
   const keluar = db.prepare(`
     SELECT p.disimpan_pada AS waktu, p.nomor, p.dicatat_nama AS oleh, r.kotak_id, r.penanda_kotak, r.lot, r.butir
     FROM rincian_penjualan r JOIN baris_penjualan b ON b.id = r.baris_id JOIN penjualan p ON p.id = b.penjualan_id

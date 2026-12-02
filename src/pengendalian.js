@@ -97,6 +97,9 @@ export function isiOpname(db, id, masukan, oleh) {
       const b = baris.find((x) => x.kotak_id === m?.kotakId);
       if (!b) continue;
       const { kotak, produk } = ambilKotak(db, { id: b.kotak_id });
+      // Simpan sementara: kotak yang belum diisi sama sekali dilewati (hitungan lain tetap tersimpan).
+      const kosong = (v) => v === null || v === undefined || v === '';
+      if (!masukan?.ajukan && kosong(m.stripUtuh) && kotak.stripTerbuka.every((s) => kosong(m.strip?.[s.penanda]))) continue;
       const kol = (n) => `kotak.${kotak.id}.${n}`;
       if (!Number.isInteger(m.stripUtuh) || m.stripUtuh < 0 || m.stripUtuh > produk.stripPerKotak) {
         galat.push({ kolom: kol('stripUtuh'), pesan: `${kotak.penanda}: ${produk.satuan.strip} utuh 0–${produk.stripPerKotak}` });

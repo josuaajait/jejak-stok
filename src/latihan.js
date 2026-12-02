@@ -55,6 +55,7 @@ export function buatLatihan(db, masukan) {
     if (galat.length) throw new GalatPengguna(400, 'Soal belum lengkap', galat);
     const produk = ambilProduk(db, k.produkId);
     const kotak = muatKotak(db, k.produkId);
+    if (kotak.some((x) => x.terkunci)) throw new GalatPengguna(409, 'Produk ini sedang stok opname. Buat soal dari rak kasir setelah opname selesai.');
     if (!kotak.length) throw new GalatPengguna(400, 'Rak kasir masih kosong untuk produk ini');
     return simpanLatihan(db, 'kasir', {
       judul: `Rak kasir · ${k.jumlah} ${k.satuan}`,

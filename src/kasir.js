@@ -36,7 +36,7 @@ function daftarSumber(kotak, produk, { satuan, tanggalSimulasi }) {
     return {
       penanda: k.penanda, lot: k.lot, kedaluwarsa: k.kedaluwarsa, rak: k.rak,
       kapasitas: alasan ? 0 : kapasitas(k, produk, satuan),
-      bentuk: bentukKemasan(k),
+      bentuk: k.terkunci ? null : bentukKemasan(k),
       bisaDipilih: !alasan,
       alasan,
     };
@@ -250,6 +250,15 @@ export function returPenjualan(db, nomor, masukan, oleh = null) {
     const rincian = db.prepare(`
       SELECT r.*, b.produk_id FROM rincian_penjualan r JOIN baris_penjualan b ON b.id = r.baris_id
       WHERE b.penjualan_id = ? ORDER BY b.urutan DESC, r.urutan DESC`).all(p.id);
+    // Kotak yang sudah keluar fisik (retur ke PBF/dimusnahkan) setelah penjualan ini tidak boleh diisi lagi.
+    const keluar = db.prepare(`
+      SELECT DISTINCT k.penanda, m.referensi FROM mutasi_stok m JOIN kotak k ON k.id = m.kotak_id
+      WHERE m.kotak_id IN (SELECT kotak_id FROM rincian_penjualan r JOIN baris_penjualan b ON b.id = r.baris_id WHERE b.penjualan_id = ?)
+        AND m.jenis IN ('retur_pemasok', 'pemusnahan') AND m.waktu > ?`).all(p.id, p.disimpan_pada);
+    if (keluar.length) {
+      throw new GalatPengguna(409, `Kotak ${keluar.map((x) => `${x.penanda} (${x.referensi})`).join(', ')} sudah keluar dari apotek. `
+        + 'Barang yang dikembalikan pembeli dicatat sebagai penerimaan baru, bukan retur ke kotak lama.');
+    }
     const keadaan = new Map();
     for (const r of rincian) {
       const produk = ambilProduk(db, r.produk_id);

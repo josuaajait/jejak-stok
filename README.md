@@ -1,0 +1,113 @@
+# JejakStok
+
+Aplikasi inventori apotek berbasis web dengan pengambilan stok **FEFO** (*First Expired, First Out*), penjualan eceran per strip atau butir, dan sandbox untuk latihan.
+
+Apotek membeli obat per kotak, tetapi menjualnya per strip atau butir. JejakStok mencatat setiap kotak beserta lot dan tanggal kedaluwarsanya, sehingga penjualan 3 strip yang tampil sebagai satu baris di struk tetap bisa ditelusuri ke kotak asalnya, misalnya 2 strip dari kotak B dan 1 strip dari kotak A.
+
+## Fitur
+
+**Master data dan penerimaan**
+- Katalog produk dengan konversi kemasan per produk (kotak → strip → butir, kotak → botol, atau satuan tunggal), golongan obat, stok minimum, dan harga.
+- Banyak lokasi: rak, etalase, gudang, dan lemari khusus narkotika/psikotropika.
+- Penerimaan per faktur pemasok (PBF) dengan banyak baris. Setiap kotak mendapat penanda sendiri (`K00001`, dst.) dan ada peringatan bila kedaluwarsanya sudah dekat.
+
+**Penjualan (kasir)**
+- Usulan pengambilan FEFO dari lokasi jual. Petugas bisa mengoreksi usulan agar sesuai dengan kotak yang benar-benar diambil.
+- Struk multi-produk, dengan rincian asal per kotak dan lot di setiap baris.
+- Data resep wajib untuk obat keras, OOT, psikotropika, dan narkotika. Untuk psikotropika dan narkotika, nama dan alamat pasien juga wajib.
+- Pembayaran tunai atau non-tunai, cetak struk thermal 58/80 mm, dan retur penjualan yang mengembalikan isi ke kotak asal.
+
+**Pengendalian stok**
+- Kartu stok per produk dengan saldo berjalan.
+- Stok opname per lokasi dengan lembar hitung buta dan persetujuan apoteker.
+- Pindah lokasi, retur ke pemasok, dan berita acara pemusnahan.
+- Surat pesanan (reguler, OOT, psikotropika, narkotika) dari daftar defekta atau dibuat manual.
+
+**Laporan** (semua bisa diunduh CSV)
+- Penjualan, HPP, dan laba kotor per hari, produk, petugas, dan metode bayar.
+- Kedaluwarsa (sudah lewat dan segera lewat), persediaan dan nilai stok, serta defekta.
+- Mutasi narkotika dan psikotropika bulanan sebagai bahan pelaporan.
+
+**Pengguna, keamanan, dan data**
+- Login dengan peran Admin, Apoteker, TTK, dan Kasir. Hak akses dibedakan per tindakan.
+- Jejak audit yang hanya bisa ditambah, tidak bisa diubah atau dihapus.
+- Kata sandi di-hash dengan scrypt, cookie sesi HttpOnly, dan pembatasan percobaan login.
+- Cadangan otomatis harian (14 terakhir disimpan), dengan opsi salinan ke folder kedua seperti flashdisk atau folder sinkron cloud.
+
+**Sandbox dan latihan**
+- Sandbox adalah salinan terpisah dari basis data asli. Transaksi di sandbox tidak menyentuh stok asli, dan layar diberi pita penanda selama mode sandbox aktif.
+- Skenario siap pakai (U1–U9) dan tanggal simulasi, hanya tersedia di sandbox.
+- Simulator latihan: pengguna menebak asal pengambilan dan saldo akhir, lalu membandingkannya dengan hasil perhitungan yang juga dipakai kasir.
+
+## Teknologi
+
+- Node.js ≥ 22.13, tanpa dependensi eksternal (memakai `node:http` dan `node:sqlite` bawaan).
+- SQLite untuk penyimpanan.
+- Frontend HTML, CSS, dan JavaScript murni di folder `public/`.
+
+## Menjalankan
+
+```bash
+git clone https://github.com/josuaajait/jejak-stok.git
+cd jejak-stok
+npm start
+```
+
+Buka <http://localhost:3000>. Pada pemasangan baru, aplikasi langsung meminta pembuatan akun admin pertama.
+
+Folder data dan port bisa diganti:
+
+```bash
+node src/server.js --data <folder> --port <angka>
+# atau lewat variabel lingkungan DATA_DIR dan PORT
+```
+
+Berkas data tersimpan di folder `data/`, yang tidak ikut masuk git:
+
+| Berkas | Isi |
+|---|---|
+| `data/utama.db` | Data asli apotek |
+| `data/sandbox.db` | Salinan untuk sandbox dan latihan |
+| `data/cadangan/` | Cadangan harian data asli |
+
+### Lupa kata sandi admin
+
+Jalankan di komputer server:
+
+```bash
+npm run pulihkan-sandi -- <username> [--data <folder>]
+```
+
+Perintah ini mencetak sandi sementara yang wajib diganti saat masuk, dan tindakannya tercatat di jejak audit.
+
+## Pengujian
+
+```bash
+npm test
+```
+
+Pengujian memakai test runner bawaan Node (`node --test`) dan berada di folder `test/`.
+
+## Struktur proyek
+
+```
+src/
+  server.js         Server HTTP dan rute API
+  gudang.js, db.js  Basis data utama/sandbox, migrasi, cadangan
+  domain/           Logika inti FEFO dan latihan
+  repo.js           Produk, lokasi, kotak
+  faktur.js         Penerimaan per faktur
+  kasir.js          Penjualan dan retur
+  pengendalian.js   Opname, pindah lokasi, retur pemasok, pemusnahan
+  laporan.js        Laporan dan kartu stok
+  sp.js             Surat pesanan
+  akun.js           Pengguna, sesi, peran, jejak audit
+  skenario.js       Skenario sandbox
+public/             Halaman dan aset frontend
+test/               Pengujian otomatis
+```
+
+## Batasan
+
+- Dirancang untuk satu apotek yang berjalan di satu komputer. Bila diakses lewat jaringan, pasang HTTPS di depannya.
+- Aplikasi ini membantu pencatatan. Kepatuhan regulasi, seperti resep dan pelaporan narkotika/psikotropika lewat SIPNAP, tetap menjadi tanggung jawab apoteker penanggung jawab. Format surat pesanan perlu dicocokkan dengan ketentuan terbaru.

@@ -348,6 +348,19 @@ export function bukaDb(path = 'data/jejakstok.db') {
   tambahKolomBila(db, 'produk', 'nama_tengah', "TEXT NOT NULL DEFAULT 'strip'");
   tambahKolomBila(db, 'produk', 'nama_kecil', "TEXT NOT NULL DEFAULT 'butir'");
   tambahKolomBila(db, 'produk', 'stok_minimum', 'INTEGER NOT NULL DEFAULT 0');
+  // Indeks kolom penghubung: tanpa ini laporan melambat kuadratik (20.000 penjualan: >5 menit → ~0,1 detik).
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_baris_penjualan ON baris_penjualan(penjualan_id);
+    CREATE INDEX IF NOT EXISTS idx_baris_produk ON baris_penjualan(produk_id);
+    CREATE INDEX IF NOT EXISTS idx_rincian_baris ON rincian_penjualan(baris_id);
+    CREATE INDEX IF NOT EXISTS idx_rincian_kotak ON rincian_penjualan(kotak_id);
+    CREATE INDEX IF NOT EXISTS idx_kotak_produk ON kotak(produk_id);
+    CREATE INDEX IF NOT EXISTS idx_kotak_rak ON kotak(rak);
+    CREATE INDEX IF NOT EXISTS idx_strip_kotak ON strip_terbuka(kotak_id);
+    CREATE INDEX IF NOT EXISTS idx_mutasi_produk ON mutasi_stok(produk_id);
+    CREATE INDEX IF NOT EXISTS idx_mutasi_kotak ON mutasi_stok(kotak_id);
+    CREATE INDEX IF NOT EXISTS idx_penjualan_waktu ON penjualan(disimpan_pada);
+    CREATE INDEX IF NOT EXISTS idx_opname_lokasi ON opname(lokasi, status);`);
   db.prepare('INSERT OR IGNORE INTO pengaturan (kunci, nilai) VALUES (?, ?)')
     .run('tanggal_simulasi', TANGGAL_SIMULASI_AWAL);
   return db;

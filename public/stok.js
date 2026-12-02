@@ -153,7 +153,7 @@ function renderPindah() {
       <td data-label="Kotak" class="data"><b>${esc(k.penanda)}</b>${k.terkunci ? '<span class="sub">sedang opname</span>' : ''}</td>
       <td data-label="Produk">${esc(k.produk)}${['psikotropika', 'narkotika'].includes(k.golongan) ? ` <span class="badge badge--${esc(k.golongan)}">${esc(k.golongan)}</span>` : ''}</td>
       <td class="data" data-label="Lokasi">${esc(k.rak)}</td><td class="data nowrap" data-label="Kedaluwarsa">${esc(k.kedaluwarsa)}</td>
-      <td class="num" data-label="Isi">${k.butir} ${esc(k.satuan.butir)}</td></tr>`).join(''), 'Tidak ada kotak berisi di lokasi ini.');
+      <td class="num" data-label="Isi">${k.butir === null ? '—' : `${k.butir} ${esc(k.satuan.butir)}`}</td></tr>`).join(''), 'Tidak ada kotak berisi di lokasi ini.');
 }
 
 /* ======================= Retur pemasok & pemusnahan ======================= */
@@ -170,7 +170,7 @@ async function muatKeluar() {
       <td data-label="Kotak" class="data"><b>${esc(k.penanda)}</b></td><td data-label="Produk">${esc(k.produk)}</td>
       <td class="data" data-label="Lokasi">${esc(k.rak)}</td>
       <td data-label="Kedaluwarsa"><span class="data nowrap">${esc(k.kedaluwarsa)}</span>${k.layak ? '' : `<span class="badge badge--tidak-layak">${ikon('calendarX')}Lewat</span>`}</td>
-      <td class="num" data-label="Isi">${k.butir} ${esc(k.satuan.butir)}</td><td class="num" data-label="Nilai">${rupiah(k.nilai)}</td></tr>`).join(''),
+      <td class="num" data-label="Isi">${k.butir === null ? '—' : `${k.butir} ${esc(k.satuan.butir)}`}</td><td class="num" data-label="Nilai">${k.nilai === null ? '—' : rupiah(k.nilai)}</td></tr>`).join(''),
     'Tidak ada kotak berisi.');
   const dok = await api('GET', '/api/dokumen-keluar');
   $('daftarDokumen').innerHTML = tabel([['Nomor'], ['Jenis'], ['Tanggal'], ['Kotak'], ['Nilai', 1], ['Dibuat']],

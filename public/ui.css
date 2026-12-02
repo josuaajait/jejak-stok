@@ -508,3 +508,10 @@ td .batang { display: inline-block; vertical-align: middle; width: calc(var(--le
 
 a.pengguna__nama { text-decoration: none; }
 a.pengguna__nama:hover { text-decoration: underline; }
+
+/* Layar sempit: navigasi jadi satu baris penuh yang bisa digeser sendiri, halaman tidak ikut melebar. */
+.nav { min-width: 0; }
+@media (max-width: 900px) {
+  .nav { order: 3; flex: 1 0 100%; overflow-x: auto; scrollbar-width: thin; padding-bottom: var(--space-xs); }
+  .nav a { flex: none; }
+}
