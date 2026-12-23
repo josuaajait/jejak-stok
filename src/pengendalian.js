@@ -11,6 +11,9 @@ const teks = (v) => (typeof v === 'string' ? v.trim() : '');
 const nomorDari = (awalan, id) => `${awalan}-${String(id).padStart(5, '0')}`;
 const nilaiButir = (k, p, butir) => Math.round((k.hargaBeli * butir) / (p.stripPerKotak * p.butirPerStrip));
 
+const butirDihitung = (fisik, p) => fisik.stripUtuh * p.butirPerStrip
+  + Object.values(fisik.strip ?? {}).reduce((n, x) => n + x, 0) + (fisik.butirLain ?? 0);
+
 // Kotak (bentuk domain) beserta produknya.
 function ambilKotak(db, { id, penanda }) {
   const r = id ? db.prepare('SELECT id, produk_id FROM kotak WHERE id = ?').get(id)
@@ -42,7 +45,7 @@ function barisOpname(db, opnameId, { tampilSistem }) {
     if (!tampilSistem) return hasil;
     const sistem = b.sistem_json ? JSON.parse(b.sistem_json)
       : { stripUtuh: kotak.stripUtuh, strip: Object.fromEntries(kotak.stripTerbuka.map((s) => [s.penanda, s.sisaButir])), butir: totalButir(kotak, produk) };
-    const butirFisik = fisik ? fisik.stripUtuh * produk.butirPerStrip + Object.values(fisik.strip ?? {}).reduce((n, x) => n + x, 0) : null;
+    const butirFisik = fisik ? butirDihitung(fisik, produk) : null;
     const selisih = b.selisih ?? (butirFisik === null ? null : butirFisik - sistem.butir);
     return { ...hasil, sistem, butirFisik, selisih, nilai: b.nilai ?? (selisih === null ? null : nilaiButir(kotak, produk, selisih)), alasan: b.alasan };
   });
@@ -99,7 +102,7 @@ export function isiOpname(db, id, masukan, oleh) {
       const { kotak, produk } = ambilKotak(db, { id: b.kotak_id });
       // Simpan sementara: kotak yang belum diisi sama sekali dilewati (hitungan lain tetap tersimpan).
       const kosong = (v) => v === null || v === undefined || v === '';
-      if (!masukan?.ajukan && kosong(m.stripUtuh) && kotak.stripTerbuka.every((s) => kosong(m.strip?.[s.penanda]))) continue;
+      if (!masukan?.ajukan && kosong(m.stripUtuh) && kosong(m.butirLain) && kotak.stripTerbuka.every((s) => kosong(m.strip?.[s.penanda]))) continue;
       const kol = (n) => `kotak.${kotak.id}.${n}`;
       if (!Number.isInteger(m.stripUtuh) || m.stripUtuh < 0 || m.stripUtuh > produk.stripPerKotak) {
         galat.push({ kolom: kol('stripUtuh'), pesan: `${kotak.penanda}: ${produk.satuan.strip} utuh 0–${produk.stripPerKotak}` });
@@ -110,7 +113,13 @@ export function isiOpname(db, id, masukan, oleh) {
         if (!Number.isInteger(v) || v < 0 || v > produk.butirPerStrip) galat.push({ kolom: kol(s.penanda), pesan: `${s.penanda}: isi 0–${produk.butirPerStrip} ${produk.satuan.butir}` });
         strip[s.penanda] = v;
       }
-      db.prepare('UPDATE opname_baris SET fisik_json = ? WHERE id = ?').run(JSON.stringify({ stripUtuh: m.stripUtuh, strip }), b.id);
+      // Butir di strip terbuka yang belum dikenal sistem; kosong = tidak ada.
+      const butirLain = kosong(m.butirLain) ? 0 : m.butirLain;
+      const kapasitas = produk.stripPerKotak * produk.butirPerStrip;
+      if (!Number.isInteger(butirLain) || butirLain < 0 || (butirLain > 0 && (!produk.bisaEcer || butirDihitung({ stripUtuh: m.stripUtuh, strip, butirLain }, produk) > kapasitas))) {
+        galat.push({ kolom: kol('butirLain'), pesan: `${kotak.penanda}: ${produk.satuan.butir} di ${produk.satuan.strip} lain harus 0 atau lebih, dan isi kotak paling banyak ${kapasitas} ${produk.satuan.butir}` });
+      }
+      db.prepare('UPDATE opname_baris SET fisik_json = ? WHERE id = ?').run(JSON.stringify({ stripUtuh: m.stripUtuh, strip, ...(butirLain && { butirLain }) }), b.id);
     }
     if (galat.length) throw new GalatPengguna(400, 'Hasil hitung belum benar', galat);
     if (masukan?.ajukan) {
@@ -150,8 +159,7 @@ export function setujuiOpname(db, id, masukan, oleh) {
       const { kotak, produk } = ambilKotak(db, { id: b.kotak_id });
       const fisik = JSON.parse(b.fisik_json);
       const sistem = { stripUtuh: kotak.stripUtuh, strip: Object.fromEntries(kotak.stripTerbuka.map((s) => [s.penanda, s.sisaButir])), butir: totalButir(kotak, produk) };
-      const butirFisik = fisik.stripUtuh * produk.butirPerStrip + Object.values(fisik.strip).reduce((n, x) => n + x, 0);
-      const selisih = butirFisik - sistem.butir;
+      const selisih = butirDihitung(fisik, produk) - sistem.butir;
       const alasan = teks(masukan?.alasan?.[kotak.id]);
       if (selisih !== 0 && !alasan) galat.push({ kolom: `alasan.${kotak.id}`, pesan: `${kotak.penanda}: tulis alasan selisih ${selisih > 0 ? '+' : ''}${selisih} ${produk.satuan.butir}` });
       return { b, kotak, produk, fisik, sistem, selisih, alasan };
@@ -159,12 +167,16 @@ export function setujuiOpname(db, id, masukan, oleh) {
     if (galat.length) throw new GalatPengguna(400, 'Setiap selisih wajib diberi alasan', galat);
     for (const r of rencana) {
       const nilai = nilaiButir(r.kotak, r.produk, r.selisih);
+      const stripTerbuka = r.kotak.stripTerbuka.map((s) => ({ ...s, sisaButir: r.fisik.strip[s.penanda] })).filter((s) => s.sisaButir > 0);
+      let { jumlahStripDibuka } = r.kotak;
+      // shortcut: butir lepas dibagi per strip penuh, catat tiap strip sendiri bila sisa per strip perlu persis.
+      for (let sisa = r.fisik.butirLain ?? 0; sisa > 0; sisa -= r.produk.butirPerStrip) {
+        jumlahStripDibuka += 1;
+        stripTerbuka.push({ penanda: `${r.kotak.penanda}-s${jumlahStripDibuka}`, sisaButir: Math.min(sisa, r.produk.butirPerStrip), dibukaPada: waktu });
+      }
+      // Selalu ditulis: total bisa sama walau susunan strip utuh dan terbukanya berbeda.
+      tulisKotak(db, { ...r.kotak, stripUtuh: r.fisik.stripUtuh, stripTerbuka, jumlahStripDibuka });
       if (r.selisih !== 0) {
-        tulisKotak(db, {
-          ...r.kotak,
-          stripUtuh: r.fisik.stripUtuh,
-          stripTerbuka: r.kotak.stripTerbuka.map((s) => ({ ...s, sisaButir: r.fisik.strip[s.penanda] })).filter((s) => s.sisaButir > 0),
-        });
         catatMutasi(db, { waktu, jenis: 'penyesuaian', kotakId: r.kotak.id, produkId: r.produk.id, butir: r.selisih, nilai,
           referensi: o.nomor, alasan: r.alasan, oleh: oleh?.nama });
       }

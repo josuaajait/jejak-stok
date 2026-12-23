@@ -1,18 +1,7 @@
-// Layar Penerimaan dan rak. Semua urutan dan status dihitung di server (src/domain/stok.js).
-import { $, esc, ikon, pasangIkon, api, tampilPesan, pasangAppbar, htmlKotak, tandaiPerubahan } from './umum.js';
+// Layar Rak. Semua urutan dan status dihitung di server (src/domain/stok.js).
+import { $, esc, ikon, pasangIkon, api, tampilPesan, pasangAppbar, htmlIsi, badgeStatus, ilustrasi, kelasStatus, sidikKotak, formatTanggal, tandaiPerubahan } from './umum.js';
 
 let sigSebelum = new Map();
-
-const STATUS = {
-  prioritas: { label: 'Prioritas ambil', ikon: 'target' },
-  disisihkan: { label: 'Terbuka · disisihkan', ikon: 'archive' },
-  antre: { label: 'Antre', ikon: 'clock' },
-  'tidak layak': { label: 'Tidak layak', ikon: 'calendarX' },
-  habis: { label: 'Habis', ikon: 'minus' },
-  gudang: { label: 'Di gudang', ikon: 'archive' },
-  opname: { label: 'Sedang opname', ikon: 'clock' },
-};
-const kelas = (status) => status.replace(' ', '-');
 
 let produkList = [];
 let sesi = null;
@@ -28,7 +17,7 @@ function aturGalatKolom(kolom, pesan) {
     msg.innerHTML = `${ikon('x')}<span>${esc(pesan)}</span>`;
   } else {
     control.removeAttribute('aria-invalid');
-    msg.innerHTML = '';
+    msg.replaceChildren();
   }
 }
 
@@ -77,93 +66,69 @@ function tampilIsiKotak() {
       : `1 ${s.kemasan} = ${p.stripPerKotak} ${s.strip}.`;
 }
 
-function barisKotak(k) {
-  const s = STATUS[k.status];
+function barisKotak(k, produk) {
   const redup = k.status === 'tidak layak' || k.status === 'habis';
-  const strip = k.stripTerbuka.length
-    ? k.stripTerbuka.map((st) => `<span class="nowrap"><span class="data">${esc(st.penanda)}</span> <span class="muted">· ${st.sisaButir} butir</span></span>`).join('<br>')
-    : '<span class="muted">—</span>';
-  return `<tr class="is-${kelas(k.status)}${redup ? ' is-redup' : ''}">
-    <td class="num" data-label="Urutan FEFO">${k.urutanFefo ?? '—'}</td>
-    <td data-label="Kotak"><span class="kotak-id">${esc(k.penanda)}</span><span class="sub data nowrap">${esc(k.lot)} · ${esc(k.rak)}</span></td>
-    <td class="nowrap data" data-label="Kedaluwarsa">${esc(k.kedaluwarsa)}</td>
-    <td class="num" data-label="Strip utuh">${k.stripUtuh ?? '—'}</td>
-    <td data-label="Strip terbuka">${strip}</td>
-    <td class="num" data-label="Total butir">${k.totalButir ?? '—'}</td>
-    <td data-label="Status"><span class="badge badge--${kelas(k.status)}">${ikon(s.ikon)}${s.label}</span>
-      ${k.alasanDilewati && k.status !== 'habis' ? `<span class="sub">${esc(k.alasanDilewati)}</span>` : ''}</td>
+  const alasan = k.disembunyikan ? 'Isi disembunyikan sampai opname disetujui.' : k.status !== 'habis' && k.alasanDilewati;
+  return `<tr class="is-${kelasStatus(k.status)}${redup ? ' is-redup' : ''}" data-penanda="${esc(k.penanda)}" ${k.disembunyikan ? '' : `data-sig="${esc(sidikKotak(k))}"`}>
+    <td data-label="Kotak"><span class="kotak-id">${esc(k.penanda)}</span></td>
+    <td class="data nowrap" data-label="Lot">${esc(k.lot)}</td>
+    <td class="nowrap" data-label="Lokasi">${esc(k.rak)}</td>
+    <td class="nowrap data" data-label="Kedaluwarsa">${esc(formatTanggal(k.kedaluwarsa))}</td>
+    <td data-label="Isi">${k.disembunyikan ? '—' : `<div>${htmlIsi(k, produk)}</div>`}</td>
+    <td class="num" data-label="${esc(kapital(produk.satuan.strip))} utuh">${k.stripUtuh ?? '—'}</td>
+    <td class="num" data-label="${esc(kapital(produk.satuan.butir))}">${k.totalButir ?? '—'}</td>
+    <td data-label="Status">${badgeStatus(k.status)}${alasan ? `<span class="sub">${esc(alasan)}</span>` : ''}</td>
   </tr>`;
 }
 
-function barisUrutan(satuan, u) {
-  const chips = u.urutan.length
-    ? u.urutan.map((p) => `<span class="chip">${esc(p)}</span>`).join(ikon('arrow'))
-    : '<span class="muted">Tidak ada stok yang memenuhi</span>';
-  const lewati = u.dilewati.map((d) =>
-    `<p class="skip">${ikon('info')}<span>Lewati <b class="data">${esc(d.penanda)}</b>: ${esc(d.alasan)}</span></p>`).join('');
+function barisUrutan(satuan, u, produk) {
+  const [pertama, ...lain] = u.urutan.map(esc);
   return `<div class="urutan__baris">
-    <p class="urutan__judul">${ikon(satuan === 'strip' ? 'layers' : 'pill')} Pesanan ${satuan}</p>
-    <div class="chips" aria-label="Urutan pesanan ${satuan}">${chips}</div>
-    ${lewati}
+    <p class="urutan__judul">Per ${esc(produk.satuan[satuan] ?? satuan)}</p>
+    <p class="urutan__isi">${pertama ? [`<b>${pertama}</b>`, ...lain].join(' → ') : '<span class="muted">Tidak ada stok yang memenuhi</span>'}</p>
+    ${u.dilewati.map((d) => `<p class="skip">${esc(d.penanda)} dilewati: ${esc(d.alasan)}</p>`).join('')}
   </div>`;
 }
+
+const kapital = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
 async function muatRak() {
   const produkId = $('f-produkId').value;
   if (!produkId) {
-    $('hero').innerHTML = '<div class="hero__id is-kosong">—</div><div><div class="hero__label">Ambil berikutnya dari</div><div class="hero__judul">Belum ada produk</div></div>';
-    $('rakVisual').innerHTML = '<div class="empty">Belum ada stok.</div>';
-    $('tabelRak').innerHTML = '';
-    $('totalRak').innerHTML = '';
-    $('perSatuan').innerHTML = '';
+    $('hero').replaceChildren();
+    $('tabelRak').innerHTML = '<tr><td colspan="8" class="empty">Belum ada produk.</td></tr>';
+    $('totalRak').replaceChildren();
+    $('perSatuan').replaceChildren();
     return;
   }
   const r = await api('GET', `/api/rak?produkId=${produkId}`);
-  $('judulRak').textContent = `Rak · ${r.produk.nama}`;
-
+  const { strip, butir } = r.produk.satuan;
   const prio = r.kotak.find((k) => k.penanda === r.prioritas);
-  const lainLayak = r.kotak.filter((k) => k.urutanFefo && k !== prio);
-  const alasan = !prio ? 'Tidak ada stok layak jual di rak ini.'
-    : lainLayak.length ? `Kedaluwarsa ${prio.kedaluwarsa}, paling dekat di antara ${lainLayak.length + 1} kotak layak jual.`
-      : `Kedaluwarsa ${prio.kedaluwarsa}. Satu-satunya kotak layak jual.`;
-  $('hero').innerHTML = `
-    <div class="hero__id${prio ? '' : ' is-kosong'}">${esc(prio?.penanda ?? '—')}</div>
-    <div>
-      <div class="hero__label">Ambil berikutnya dari</div>
-      <div class="hero__judul">${prio ? `Kotak ${esc(prio.penanda)} · <span class="data">${esc(prio.lot)}</span> · rak ${esc(prio.rak)}` : 'Rak kosong'}</div>
-      <div class="hero__alasan">${esc(alasan)}</div>
-    </div>
-    <div class="hero__chip">
-      <span class="chip-stat"><b>${r.totalLayak.stripUtuh}</b> ${esc(r.produk.satuan.strip)} utuh layak</span>
-      ${r.produk.bisaEcer ? `<span class="chip-stat"><b>${r.totalLayak.butir}</b> ${esc(r.produk.satuan.butir)} layak</span>` : ''}
-      ${r.disisihkan.length ? `<span class="chip-stat chip-stat--amber">Disisihkan <b>${esc(r.disisihkan.join(', '))}</b> · sisa isi tetap tercatat</span>` : ''}
-    </div>`;
+  $('hero').innerHTML = prio ? `<dl class="ambil-dulu">
+      <div class="ambil-dulu__kotak"><dt>Ambil dari kotak</dt><dd>${esc(prio.penanda)}</dd></div>
+      <div><dt>Lokasi</dt><dd>${esc(prio.rak)}</dd></div>
+      <div><dt>Lot</dt><dd>${esc(prio.lot)}</dd></div>
+      <div><dt>Kedaluwarsa</dt><dd>${esc(formatTanggal(prio.kedaluwarsa))}</dd></div>
+      <div><dt>Layak jual</dt><dd>${r.totalLayak.stripUtuh} ${esc(strip)} utuh${r.produk.bisaEcer ? `, ${r.totalLayak.butir} ${esc(butir)}` : ''}</dd></div>
+    </dl>`
+    : `<p class="alert alert--peringatan">${ikon('alert')}<span>Tidak ada stok layak jual di rak ini.</span></p>`;
 
-  $('rakVisual').innerHTML = r.kotak.length
-    ? r.kotak.map((k, i) => (k.disembunyikan ? `<article class="kotak is-opname" data-penanda="${esc(k.penanda)}">
-        <div class="kotak__kepala"><div class="kotak__identitas"><span class="kotak__id">${esc(k.penanda)}</span>
-          <span class="kotak__lot data">${esc(k.lot)} · ${esc(k.rak)}<br>exp ${esc(k.kedaluwarsa)}</span></div></div>
-        <p class="kotak__catatan">${ikon('clock')} Sedang stok opname. Isi disembunyikan sampai opname disetujui.</p></article>` : htmlKotak(k, r.produk, {
-      status: k.status,
-      pita: k.status === 'prioritas' ? 'Ambil dari sini' : null,
-      catatan: k.alasanDilewati && k.status !== 'habis' ? esc(k.alasanDilewati) : '',
-    }).replace('<article ', `<article style="--i:${i}" `))).join('')
-    : '<div class="empty">Belum ada kotak di rak. Terima kotak pertama lewat formulir.</div>';
-  sigSebelum = tandaiPerubahan($('rakVisual'), sigSebelum);
-
+  $('kepalaStrip').textContent = `${kapital(strip)} utuh`;
+  $('kepalaButir').textContent = kapital(butir);
   $('tabelRak').innerHTML = r.kotak.length
-    ? r.kotak.map(barisKotak).join('')
-    : '<tr><td colspan="7" class="empty">Belum ada kotak di rak. Terima kotak pertama lewat formulir.</td></tr>';
+    ? r.kotak.map((k) => barisKotak(k, r.produk)).join('')
+    : `<tr><td colspan="8" class="empty"><div class="kosong-besar">${ilustrasi('rak')}<b>Rak masih kosong</b><p>Belum ada kotak untuk produk ini.</p></div></td></tr>`;
   $('totalRak').innerHTML = r.kotak.length ? `<tr>
-    <td colspan="3">Total layak jual</td>
-    <td class="num" data-label="Strip utuh">${r.totalLayak.stripUtuh}</td><td class="kosong"></td>
-    <td class="num" data-label="Butir">${r.totalLayak.butir}</td><td class="kosong"></td></tr>` : '';
+    <td colspan="5">Total layak jual</td>
+    <td class="num" data-label="${esc(kapital(strip))} utuh">${r.totalLayak.stripUtuh}</td>
+    <td class="num" data-label="${esc(kapital(butir))}">${r.totalLayak.butir}</td><td class="kosong"></td></tr>` : '';
+  sigSebelum = tandaiPerubahan($('tabelRak'), sigSebelum);
 
-  $('perSatuan').innerHTML = Object.entries(r.perSatuan).map(([s, u]) => barisUrutan(s, u)).join('');
+  $('perSatuan').innerHTML = Object.entries(r.perSatuan).map(([s, u]) => barisUrutan(s, u, r.produk)).join('');
 }
 
 /* ---------- Interaksi ---------- */
-$('f-produkId').onchange = () => { tampilIsiKotak(); muatRak(); };
+$('f-produkId').onchange = () => { sigSebelum = new Map(); tampilIsiKotak(); muatRak(); };
 
 KOLOM.forEach((k) => $(`f-${k}`).addEventListener('input', () => aturGalatKolom(k, null)));
 
@@ -211,7 +176,7 @@ $('formTerima').onsubmit = async (ev) => {
   // Peran tanpa hak penerimaan (kasir) hanya melihat rak.
   if (!sesi.izin.includes('penerimaan')) {
     $('kartuTerima').classList.add('tersembunyi');
-    document.querySelector('main.layout').classList.add('layout--penuh');
+    document.querySelector('main.layout').classList.remove('layout--rak');
   }
   await muatProduk();
   await muatRak();

@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>JejakStok · Rak</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2324406B'/%3E%3Cpath d='M13 7h6v6h6v6h-6v6h-6v-6H7v-6h6z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" media="print">
+<script src="/tema.js"></script>
+<link rel="stylesheet" href="/tokens.css">
+<link rel="stylesheet" href="/ui.css">
+</head>
+<body>
+<header class="appbar" id="appbar"></header>
+
+<main class="layout layout--rak">
+  <h1 class="sr-only">Rak</h1>
+  <div class="stack">
+    <section class="card pilih-rak" aria-label="Produk">
+      <div class="pilih-produk">
+      <label class="field__label" for="f-produkId">Produk</label>
+      <select class="control" id="f-produkId" name="produkId" form="formTerima" aria-describedby="f-produkId-desc f-produkId-msg"></select>
+      <p class="field__desc" id="f-produkId-desc"></p>
+      <p class="field__msg" id="f-produkId-msg"></p>
+      </div>
+      <div id="hero" aria-live="polite"></div>
+    </section>
+
+    <section class="card" aria-labelledby="judulRak">
+      <div class="card__header">
+        <h2 class="card__title" id="judulRak">Isi rak</h2>
+        <p class="card__desc">Urut FEFO: kedaluwarsa terdekat, lalu kotak terbuka, lalu yang lebih dulu diterima.</p>
+      </div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr>
+            <th scope="col">Kotak</th>
+            <th scope="col">Lot</th>
+            <th scope="col">Lokasi</th>
+            <th scope="col">Kedaluwarsa</th>
+            <th scope="col">Isi</th>
+            <th scope="col" class="num" id="kepalaStrip">Strip utuh</th>
+            <th scope="col" class="num" id="kepalaButir">Butir</th>
+            <th scope="col">Status</th>
+          </tr></thead>
+          <tbody id="tabelRak"></tbody>
+          <tfoot id="totalRak"></tfoot>
+        </table>
+      </div>
+      <div class="legenda" aria-hidden="true">
+        <span><i class="slot"></i>utuh</span>
+        <span><i class="slot slot--terbuka" style="--isi:.5"></i>terbuka</span>
+        <span><i class="slot slot--kosong"></i>sudah keluar</span>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="judulUrutan">
+      <div class="card__header">
+        <h2 class="card__title" id="judulUrutan">Urutan ambil</h2>
+      </div>
+      <div class="urutan" id="perSatuan"></div>
+    </section>
+  </div>
+
+  <section class="card" aria-labelledby="judulTerima" id="kartuTerima">
+    <div class="card__header">
+      <h2 class="card__title" id="judulTerima">Terima kotak</h2>
+      <p class="card__desc">Per kemasan penuh, untuk produk yang dipilih.</p>
+    </div>
+    <div class="alert" id="petunjukMaster"></div>
+    <form class="form" id="formTerima" novalidate>
+      <div class="field">
+        <label class="field__label" for="f-penanda">Penanda kotak</label>
+        <input class="control data" id="f-penanda" name="penanda" autocomplete="off" aria-describedby="f-penanda-desc f-penanda-msg">
+        <p class="field__desc" id="f-penanda-desc">Sama dengan yang ditulis di kotak fisik, mis. B.</p>
+        <p class="field__msg" id="f-penanda-msg"></p>
+      </div>
+      <div class="field">
+        <label class="field__label" for="f-lot">Lot</label>
+        <input class="control data" id="f-lot" name="lot" autocomplete="off" aria-describedby="f-lot-msg">
+        <p class="field__msg" id="f-lot-msg"></p>
+      </div>
+      <div class="field">
+        <label class="field__label" for="f-kedaluwarsa">Kedaluwarsa</label>
+        <input class="control data" type="date" id="f-kedaluwarsa" name="kedaluwarsa" aria-describedby="f-kedaluwarsa-msg">
+        <p class="field__msg" id="f-kedaluwarsa-msg"></p>
+      </div>
+      <div class="field">
+        <label class="field__label" for="f-rak">Lokasi</label>
+        <select class="control data" id="f-rak" name="rak" aria-describedby="f-rak-msg"></select>
+        <p class="field__msg" id="f-rak-msg"></p>
+      </div>
+      <div class="field">
+        <label class="field__label" for="f-hargaBeli">Harga beli per kemasan (Rp)</label>
+        <input class="control data" id="f-hargaBeli" name="hargaBeli" type="number" min="0" step="100" inputmode="numeric" aria-describedby="f-hargaBeli-desc f-hargaBeli-msg">
+        <p class="field__desc" id="f-hargaBeli-desc">Banyak barang sekaligus? Pakai <a class="tautan" href="/penerimaan.html">Penerimaan</a>.</p>
+        <p class="field__msg" id="f-hargaBeli-msg"></p>
+      </div>
+      <button type="submit" class="btn btn--primary" id="tombolTerima">Terima kotak</button>
+      <div class="alert" id="pesanTerima" role="status" aria-live="polite"></div>
+    </form>
+  </section>
+</main>
+<script type="module" src="/rak.js"></script>
+</body>
+</html>

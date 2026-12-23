@@ -1,5 +1,5 @@
 // Master data: produk, lokasi, pengguna, cadangan, jejak audit. Tab tampil sesuai peran.
-import { $, esc, ikon, pasangIkon, api, tampilPesan, pasangAppbar, formatWaktu, rupiah } from './umum.js';
+import { $, esc, ikon, pasangIkon, api, tampilPesan, konfirmasi, pasangAppbar, formatWaktu, rupiah, tandaiTab } from './umum.js';
 
 let daftarProdukCache = [];
 
@@ -30,7 +30,7 @@ function bacaForm(form) {
 
 function tandaiForm(form, galat) {
   form.querySelectorAll('[data-kolom]').forEach((el) => el.removeAttribute('aria-invalid'));
-  form.querySelectorAll('[data-msg]').forEach((el) => { el.innerHTML = ''; });
+  form.querySelectorAll('[data-msg]').forEach((el) => { el.replaceChildren(); });
   let pertama = null;
   for (const g of galat) {
     const el = form.querySelector(`[data-kolom="${g.kolom}"]`);
@@ -126,10 +126,10 @@ async function muatPengguna() {
   $('daftarPengguna').innerHTML = pengguna.map((p) => `<tr>
     <td data-label="Nama"><b>${esc(p.nama)}</b><span class="sub data">${esc(p.username)}</span></td>
     <td data-label="Peran">${esc(ref.peran[p.peran])}</td>
-    <td data-label="Status">${p.aktif ? '<span class="badge badge--bebas">Aktif</span>' : '<span class="badge">Nonaktif</span>'}</td>
-    <td data-label="">${p.id === sesi.pengguna.id ? '<span class="muted">Kamu</span>'
+    <td data-label="Status">${p.aktif ? '<span class="badge badge--ok">Aktif</span>' : '<span class="badge">Nonaktif</span>'}</td>
+    <td data-label=""><div class="aksi">${p.id === sesi.pengguna.id ? '<span class="muted">Kamu</span>'
     : `<button type="button" class="btn btn--outline btn--kecil" data-aktif="${p.aktif ? 0 : 1}" data-id="${p.id}">${p.aktif ? 'Nonaktifkan' : 'Aktifkan'}</button>
-       <button type="button" class="btn btn--outline btn--kecil" data-reset="${p.id}" data-nama="${esc(p.nama)}">Reset sandi</button>`}
+       <button type="button" class="btn btn--outline btn--kecil" data-reset="${p.id}" data-nama="${esc(p.nama)}">Reset sandi</button>`}</div>
       ${p.wajibGantiSandi ? '<span class="sub">Memakai sandi sementara</span>' : ''}</td>
   </tr>`).join('');
 }
@@ -167,7 +167,7 @@ async function muatCadangan() {
 
 /* ---------- Audit ---------- */
 function ringkasRincian(r) {
-  return Object.entries(r).map(([k, v]) => `${k}: ${Array.isArray(v) || typeof v === 'object' ? JSON.stringify(v) : v}`).join(' · ');
+  return Object.entries(r).map(([k, v]) => `${k}: ${Array.isArray(v) && v.every((x) => typeof x !== 'object') ? v.join(', ') : typeof v === 'object' ? JSON.stringify(v) : v}`).join(' · ');
 }
 
 async function muatAudit() {
@@ -175,18 +175,20 @@ async function muatAudit() {
   $('daftarAudit').innerHTML = daftar.map((a) => `<tr>
     <td class="nowrap" data-label="Waktu">${esc(formatWaktu(a.waktu))}</td>
     <td data-label="Pengguna">${esc(a.pengguna ?? '—')}</td>
-    <td data-label="Mode">${a.mode === 'sandbox' ? '<span class="badge" style="color:var(--color-sandbox);border-color:var(--color-sandbox)">Sandbox</span>' : '<span class="badge">Data asli</span>'}</td>
+    <td data-label="Mode">${a.mode === 'sandbox' ? '<span class="badge">Sandbox</span>' : '<span class="badge">Data asli</span>'}</td>
     <td data-label="Aksi"><b>${esc(a.aksi)}</b></td>
-    <td data-label="Rincian"><span class="sub data">${esc(ringkasRincian(a.rincian))}</span></td></tr>`).join('');
+    <td data-label="Rincian"${Object.keys(a.rincian).length ? '' : ' class="kosong"'}><span class="sub data">${esc(ringkasRincian(a.rincian))}</span></td></tr>`).join('');
 }
 
 /* ---------- Tab ---------- */
 function pilihTab(id) {
-  const tab = TAB.find((t) => t.id === id) ?? TAB.find((t) => sesi.izin.includes(t.izin));
-  document.querySelectorAll('#tab button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab.id)));
+  const tampil = TAB.filter((t) => sesi.izin.includes(t.izin));
+  const tab = tampil.find((t) => t.id === id) ?? tampil[0];
+  tandaiTab($('tab'), tab.id);
   TAB.forEach((t) => $(`panel-${t.id}`).classList.toggle('tersembunyi', t.id !== tab.id));
   history.replaceState(null, '', `#${tab.id}`);
-  tab.muat();
+  tampilPesan($('pesanMaster'), 'galat', '');
+  tab.muat().catch((e) => tampilPesan($('pesanMaster'), 'galat', e.message));
 }
 
 (async () => {
@@ -202,7 +204,7 @@ function pilihTab(id) {
   $('tab').addEventListener('click', (ev) => { const b = ev.target.closest('[data-tab]'); if (b) pilihTab(b.dataset.tab); });
 
   // Form tambah hanya untuk peran yang berhak.
-  document.querySelectorAll('form[data-izin]').forEach((f) => f.classList.toggle('tersembunyi', !sesi.izin.includes(f.dataset.izin)));
+  document.querySelectorAll('[data-izin]').forEach((f) => f.classList.toggle('tersembunyi', !sesi.izin.includes(f.dataset.izin)));
   $('p-golongan').innerHTML = Object.entries(ref.golongan).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('');
   $('l-jenis').innerHTML = Object.entries(ref.jenisLokasi).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('');
   $('u-peran').innerHTML = Object.entries(ref.peran).map(([k, v]) => `<option value="${k}" ${k === 'kasir' ? 'selected' : ''}>${esc(v)}</option>`).join('');
@@ -217,21 +219,21 @@ function pilihTab(id) {
   $('daftarPengguna').addEventListener('click', async (ev) => {
     const r = ev.target.closest('[data-reset]');
     if (r) {
-      if (!confirm(`Reset kata sandi ${r.dataset.nama}? Sesinya langsung berakhir dan ia harus masuk dengan sandi sementara.`)) return;
+      if (!await konfirmasi({ judul: `Reset kata sandi ${r.dataset.nama}?`, isi: 'Sesinya langsung berakhir dan ia harus masuk dengan sandi sementara.', aksi: 'Reset kata sandi', sandbox: false })) return;
       try {
         const p = await api('PUT', `/api/pengguna/${r.dataset.reset}/sandi`, {});
         const box = $('pesanReset');
         box.className = 'alert alert--peringatan';
-        box.innerHTML = `${ikon('alert')}<div>Sandi sementara untuk <b>${esc(p.username)}</b>: <b class="data" style="font-size:18px">${esc(p.sandiSementara)}</b><br>Berikan langsung ke orangnya. Sandi ini hanya ditampilkan sekali dan wajib diganti saat masuk.</div>`;
-      } catch (e) { alert(e.message); }
+        box.innerHTML = `${ikon('alert')}<div>Sandi sementara untuk <b>${esc(p.username)}</b>: <b class="data sandi-sementara">${esc(p.sandiSementara)}</b><br>Berikan langsung ke orangnya. Sandi ini hanya ditampilkan sekali dan wajib diganti saat masuk.</div>`;
+      } catch (e) { tampilPesan($('pesanReset'), 'galat', e.message); }
       muatPengguna();
       return;
     }
     const b = ev.target.closest('[data-id]');
     if (!b) return;
     const aktif = b.dataset.aktif === '1';
-    if (!aktif && !confirm('Nonaktifkan pengguna ini? Sesinya langsung berakhir dan ia tidak bisa masuk sampai diaktifkan lagi.')) return;
-    try { await api('PUT', `/api/pengguna/${b.dataset.id}`, { aktif }); } catch (e) { alert(e.message); }
+    if (!aktif && !await konfirmasi({ judul: 'Nonaktifkan pengguna ini?', isi: 'Sesinya langsung berakhir dan ia tidak bisa masuk sampai diaktifkan lagi.', aksi: 'Nonaktifkan', sandbox: false })) return;
+    try { await api('PUT', `/api/pengguna/${b.dataset.id}`, { aktif }); } catch (e) { tampilPesan($('pesanReset'), 'galat', e.message); }
     muatPengguna();
   });
   pasangForm($('formProfil'), (d) => api('PUT', '/api/profil', d), (p) => `Profil ${p.nama} disimpan.`);

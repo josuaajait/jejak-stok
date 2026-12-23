@@ -9,7 +9,7 @@ import {
   ambilTanggalSimulasi, aturTanggalSimulasi, daftarLokasi, tambahLokasi, LABEL_GOLONGAN, JENIS_LOKASI, ubahProduk,
 } from './repo.js';
 import { daftarPemasok, tambahPemasok, simpanFaktur, daftarFaktur, ambilFaktur } from './faktur.js';
-import { laporanPenjualan, laporanKedaluwarsa, laporanPersediaan, kartuStok, laporanMutasi } from './laporan.js';
+import { laporanPenjualan, laporanKedaluwarsa, laporanPersediaan, kartuStok, laporanMutasi, telusurLot } from './laporan.js';
 import { daftarSp, ambilSp, buatSp, spDariDefekta, ubahStatusSp, JENIS_SP } from './sp.js';
 import {
   daftarOpname, lihatOpname, mulaiOpname, isiOpname, kembalikanOpname, batalkanOpname, setujuiOpname,
@@ -37,6 +37,22 @@ async function bacaJson(req) {
   if (!isi) return {};
   try { return JSON.parse(isi); } catch { throw new GalatPengguna(400, 'Isi permintaan bukan JSON yang valid'); }
 }
+
+// Skrip hanya dari berkas sendiri: kode yang menyusup lewat innerHTML tidak akan dijalankan peramban.
+// shortcut: gaya inline masih diizinkan (atribut style di template), ganti ke kelas bila ingin lebih ketat.
+const HEADER_KEAMANAN = {
+  'content-security-policy': [
+    "default-src 'self'",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    'font-src https://fonts.gstatic.com',
+    "img-src 'self' data:",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join('; '),
+  'x-content-type-options': 'nosniff',
+};
 
 function kirim(res, status, data, header = {}) {
   res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', ...header });
@@ -238,6 +254,7 @@ export function buatApp({ dataDir }) {
       tolakBilaTerkunci: !boleh(sesi, 'setujui'),
       dari: url.searchParams.get('dari') || undefined, sampai: url.searchParams.get('sampai') || undefined,
     })],
+    ['GET', '/api/telusur-lot', 'lihat', ({ db, sesi, url }) => telusurLot(db, { lot: url.searchParams.get('lot'), tolakBilaTerkunci: !boleh(sesi, 'setujui') })],
     ['GET', '/api/laporan/penjualan', 'laporan', ({ db, url }) => laporanPenjualan(db, {
       dari: url.searchParams.get('dari') || undefined, sampai: url.searchParams.get('sampai') || undefined,
     })],
@@ -362,8 +379,10 @@ export function buatApp({ dataDir }) {
   ];
 
   const handler = async (req, res) => {
-    const url = new URL(req.url, 'http://localhost');
+    for (const [nama, nilai] of Object.entries(HEADER_KEAMANAN)) res.setHeader(nama, nilai);
     try {
+      const url = URL.parse(req.url, 'http://localhost');
+      if (!url) throw new GalatPengguna(400, 'Alamat permintaan tidak valid');
       if (url.pathname.startsWith('/api/')) {
         const cari = rute.map(([m, pola, izin, fn, opsi]) => {
           if (m !== req.method) return null;
@@ -388,6 +407,12 @@ export function buatApp({ dataDir }) {
           }
           if (cari.opsi?.sandbox && sesi.mode !== 'sandbox') {
             throw new GalatPengguna(403, 'Tindakan ini hanya bisa di sandbox, agar data asli tetap aman');
+          }
+          // Mode disimpan per sesi, jadi tab lain bisa mengubahnya. Tab yang masih menampilkan mode lama ditolak.
+          const modeLayar = req.headers['x-mode'];
+          if (modeLayar && modeLayar !== sesi.mode && !['/api/mode', '/api/keluar', '/api/sesi'].includes(url.pathname)) {
+            const label = (m) => (m === 'sandbox' ? 'Sandbox' : 'Data asli');
+            throw new GalatPengguna(412, `Mode sudah diubah ke ${label(sesi.mode)} di tab lain, sedangkan halaman ini masih ${label(modeLayar)}. Tidak ada yang disimpan. Muat ulang halaman ini.`);
           }
         }
         const ctx = {

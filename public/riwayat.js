@@ -1,31 +1,40 @@
 // Layar Riwayat: daftar transaksi dan penelusuran satu nomor (deep link ?nomor=TRX-00001).
-import { $, esc, pasangIkon, api, pasangAppbar, htmlTransaksi, formatWaktu, rupiah } from './umum.js';
+import { $, esc, ikon, ilustrasi, pasangIkon, api, konfirmasi, pasangAppbar, htmlTransaksi, formatWaktu, rupiah } from './umum.js';
 
 let terpilih = new URLSearchParams(location.search).get('nomor');
 let sesi = null;
 
+const pesanGagal = (e) => `<div class="alert alert--galat" role="alert">${ikon('x')}<span>${esc(e.status ? e.message : 'Tidak bisa dimuat. Periksa apakah aplikasi masih berjalan, lalu muat ulang halaman.')}</span></div>`;
+
 async function muatDaftar() {
-  const daftar = await api('GET', '/api/penjualan');
+  let daftar;
+  try {
+    daftar = await api('GET', '/api/penjualan');
+  } catch (e) {
+    $('daftar').innerHTML = `<tr><td colspan="3" class="empty">${pesanGagal(e)}</td></tr>`;
+    return;
+  }
   $('daftar').innerHTML = daftar.length
     ? daftar.map((t) => `
       <tr class="bisa-dipilih" data-nomor="${esc(t.nomor)}" aria-selected="${t.nomor === terpilih}">
         <td data-label="Nomor"><a class="tautan data" href="?nomor=${encodeURIComponent(t.nomor)}">${esc(t.nomor)}</a>
           <span class="sub">${esc(formatWaktu(t.disimpanPada))}</span></td>
-        <td data-label="Struk">${esc(t.isi ?? '—')}<span class="sub data">${rupiah(t.total)}${t.status === 'diretur' ? ' · diretur' : ''}${t.dicatatOleh ? ` · ${esc(t.dicatatOleh)}` : ''}</span></td>
-        <td class="data" data-label="Asal">${esc(t.asal ?? '—')}</td>
+        <td data-label="Isi"><span>${esc(t.isi ?? '—')}</span><span class="sub data">Dari ${esc(t.asal ?? '—')}</span></td>
+        <td class="num" data-label="Total"><b>${rupiah(t.total)}</b>${t.status === 'diretur' ? '<span class="sub"><span class="badge badge--disisihkan">Diretur</span></span>' : ''}${t.dicatatOleh ? `<span class="sub riwayat__petugas">${esc(t.dicatatOleh)}</span>` : ''}</td>
       </tr>`).join('')
-    : '<tr><td colspan="3" class="empty">Belum ada penjualan. Simpan penjualan dari halaman Kasir.</td></tr>';
+    : `<tr><td colspan="3" class="empty"><div class="kosong-besar">${ilustrasi('struk')}<b>Belum ada penjualan</b><p>Struk yang disimpan di Kasir muncul di sini.</p></div></td></tr>`;
 }
 
 async function muatDetail() {
+  $('riwayat').classList.toggle('is-terpilih', Boolean(terpilih));
   if (!terpilih) {
-    $('detail').innerHTML = '<div class="empty">Belum ada transaksi dipilih.</div>';
+    $('detail').innerHTML = `<div class="kosong-besar">${ilustrasi('struk')}<b>Pilih satu transaksi</b><p>Struk, kotak asal, dan lotnya tampil di sini.</p></div>`;
     return;
   }
   try {
     const t = await api('GET', `/api/penjualan/${encodeURIComponent(terpilih)}`);
     const bolehRetur = sesi?.izin.includes('retur') && t.status === 'selesai';
-    $('detail').innerHTML = `<div class="aksi" style="margin-bottom: var(--space-md)"><button type="button" class="btn btn--outline btn--kecil" id="cetakStruk">Cetak struk</button></div>`
+    $('detail').innerHTML = `<div class="aksi riwayat__aksi"><button type="button" class="btn btn--outline btn--kecil" id="cetakStruk">Cetak struk</button></div>`
       + htmlTransaksi(t) + (bolehRetur ? `
       <details class="alasan" id="bagianRetur">
         <summary>Retur / batalkan transaksi ini</summary>
@@ -39,18 +48,19 @@ async function muatDetail() {
     $('cetakStruk').onclick = () => window.open(`/struk-cetak.html?nomor=${encodeURIComponent(t.nomor)}&cetak=1`, 'cetak-struk', 'width=420,height=640');
     $('formRetur')?.addEventListener('submit', async (ev) => {
       ev.preventDefault();
-      if (!confirm(`Retur ${t.nomor}? Isi kembali ke rak dan pemasukan dibatalkan.`)) return;
+      if (!await konfirmasi({ judul: `Retur ${t.nomor}?`, isi: 'Isi kembali ke rak dan pemasukan dibatalkan.', aksi: 'Retur transaksi' })) return;
       try {
         await api('POST', `/api/penjualan/${encodeURIComponent(t.nomor)}/retur`, { alasan: $('retur-alasan').value });
         await muatDaftar();
         await muatDetail();
       } catch (e) {
         $('retur-alasan').setAttribute('aria-invalid', 'true');
-        $('retur-msg').innerHTML = `<span>${esc(e.message)}</span>`;
+        $('retur-alasan').focus();
+        $('retur-msg').innerHTML = `${ikon('x')}<span>${esc(e.message)}</span>`;
       }
     });
   } catch (e) {
-    $('detail').innerHTML = `<div class="empty">${esc(e.message)}</div>`;
+    $('detail').innerHTML = pesanGagal(e);
   }
 }
 

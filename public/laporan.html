@@ -5,9 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>JejakStok · Laporan</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2324406B'/%3E%3Cpath d='M13 7h6v6h6v6h-6v6h-6v-6H7v-6h6z' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Fira+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" media="print">
+<script src="/tema.js"></script>
 <link rel="stylesheet" href="/tokens.css">
 <link rel="stylesheet" href="/ui.css">
 </head>
@@ -15,76 +17,111 @@
 <header class="appbar" id="appbar"></header>
 
 <main class="layout layout--penuh">
-  <section class="card" aria-labelledby="judulLaporan">
-    <div class="card__header">
-      <h1 class="card__title" id="judulLaporan">Laporan</h1>
+  <div class="stack">
+    <div class="kepala">
+      <h1 class="kepala__judul" id="judulLaporan">Laporan</h1>
       <p class="card__desc" id="descLaporan"></p>
     </div>
     <div class="tab" role="tablist" aria-label="Jenis laporan" id="tab"></div>
+    <div class="alert" id="pesanLaporan" role="alert"></div>
 
     <!-- Penjualan & pemasukan -->
-    <div class="panel-tab panel-tab--penuh tersembunyi" role="tabpanel" id="panel-penjualan">
+    <div class="stack tersembunyi" role="tabpanel" id="panel-penjualan">
+      <section class="card bagian-laporan" aria-label="Saringan dan ringkasan">
       <form class="filter" id="filterPenjualan">
         <div class="field"><label class="field__label" for="j-dari">Dari</label><input class="control data" type="date" id="j-dari"></div>
         <div class="field"><label class="field__label" for="j-sampai">Sampai</label><input class="control data" type="date" id="j-sampai"></div>
         <button type="submit" class="btn btn--primary">Tampilkan</button>
-        <button type="button" class="btn btn--outline" id="csvPenjualan"><span data-ikon="copy"></span>Unduh CSV</button>
+        <button type="button" class="btn btn--outline" id="csvPenjualan" popovertarget="menuUnduh"><span data-ikon="unduh"></span>Unduh</button>
       </form>
       <div class="kpi" id="kpiPenjualan"></div>
+      </section>
       <div class="dua-kolom">
-        <div><h2 class="subjudul">Per hari</h2><div class="table-wrap"><table class="table" id="tabelHari"></table></div></div>
-        <div><h2 class="subjudul">Per produk</h2><div class="table-wrap"><table class="table" id="tabelProduk"></table></div></div>
-        <div><h2 class="subjudul">Per petugas</h2><div class="table-wrap"><table class="table" id="tabelPetugas"></table></div></div>
-        <div><h2 class="subjudul">Per metode bayar</h2><div class="table-wrap"><table class="table" id="tabelMetode"></table></div></div>
+        <section class="card"><div class="card__header"><h2 class="card__title">Per hari</h2></div><div class="table-wrap"><table class="table" id="tabelHari"></table></div></section>
+        <section class="card"><div class="card__header"><h2 class="card__title">Per produk</h2></div><div class="table-wrap"><table class="table" id="tabelProduk"></table></div></section>
+        <section class="card"><div class="card__header"><h2 class="card__title">Per petugas</h2></div><div class="table-wrap"><table class="table" id="tabelPetugas"></table></div></section>
+        <section class="card"><div class="card__header"><h2 class="card__title">Per metode bayar</h2></div><div class="table-wrap"><table class="table" id="tabelMetode"></table></div></section>
       </div>
     </div>
 
     <!-- Kedaluwarsa -->
-    <div class="panel-tab panel-tab--penuh tersembunyi" role="tabpanel" id="panel-kedaluwarsa">
+    <div class="stack tersembunyi" role="tabpanel" id="panel-kedaluwarsa">
+      <section class="card bagian-laporan" aria-label="Saringan dan ringkasan">
       <form class="filter" id="filterEd">
         <div class="field"><label class="field__label" for="e-hari">Akan kedaluwarsa dalam</label>
           <select class="control" id="e-hari"><option value="30">30 hari</option><option value="90">90 hari</option><option value="180" selected>180 hari</option><option value="365">1 tahun</option></select></div>
-        <button type="button" class="btn btn--outline" id="csvEd"><span data-ikon="copy"></span>Unduh CSV</button>
+        <button type="button" class="btn btn--outline" id="csvEd" popovertarget="menuUnduh"><span data-ikon="unduh"></span>Unduh</button>
       </form>
       <div class="kpi" id="kpiEd"></div>
-      <div class="table-wrap"><table class="table" id="tabelEd"></table></div>
+      </section>
+      <section class="card" aria-label="Kotak"><div class="table-wrap"><table class="table" id="tabelEd"></table></div></section>
     </div>
 
     <!-- Persediaan & defekta -->
-    <div class="panel-tab panel-tab--penuh tersembunyi" role="tabpanel" id="panel-persediaan">
-      <div class="filter"><button type="button" class="btn btn--outline" id="csvPersediaan"><span data-ikon="copy"></span>Unduh CSV</button></div>
-      <div class="kpi" id="kpiPersediaan"></div>
-      <div class="alert" id="defekta"></div>
-      <div class="table-wrap"><table class="table" id="tabelPersediaan"></table></div>
+    <div class="stack tersembunyi" role="tabpanel" id="panel-persediaan">
+      <section class="card bagian-laporan" aria-label="Ringkasan"><div class="kpi" id="kpiPersediaan"></div></section>
+      <section class="card tersembunyi" id="defekta" aria-labelledby="judulDefekta">
+        <div class="card__header card__header--aksi"><h2 class="card__title" id="judulDefekta">Perlu dipesan</h2>
+          <a class="btn btn--outline" href="/penerimaan.html#sp">Buat surat pesanan</a></div>
+        <ul class="daftar" id="daftarDefekta"></ul>
+      </section>
+      <section class="card" aria-labelledby="judulPersediaan">
+        <div class="card__header card__header--aksi"><h2 class="card__title" id="judulPersediaan">Semua produk</h2>
+          <button type="button" class="btn btn--outline" id="csvPersediaan" popovertarget="menuUnduh"><span data-ikon="unduh"></span>Unduh</button></div>
+        <div class="table-wrap"><table class="table" id="tabelPersediaan"></table></div>
+      </section>
     </div>
 
     <!-- Mutasi narkotika & psikotropika -->
-    <div class="panel-tab panel-tab--penuh tersembunyi" role="tabpanel" id="panel-mutasi">
+    <div class="stack tersembunyi" role="tabpanel" id="panel-mutasi">
+      <section class="card bagian-laporan" aria-label="Saringan dan status">
       <form class="filter" id="filterMutasi">
         <div class="field"><label class="field__label" for="m-bulan">Bulan</label><input class="control data" type="month" id="m-bulan"></div>
         <button type="submit" class="btn btn--primary">Tampilkan</button>
-        <button type="button" class="btn btn--outline" id="csvMutasi"><span data-ikon="copy"></span>Unduh CSV</button>
-        <button type="button" class="btn btn--outline" onclick="window.print()"><span data-ikon="receipt"></span>Cetak</button>
+        <button type="button" class="btn btn--outline" id="csvMutasi" popovertarget="menuUnduh"><span data-ikon="unduh"></span>Unduh</button>
+        <button type="button" class="btn btn--outline" id="cetakLaporan">Cetak</button>
       </form>
-      <p class="langkah-info"><span data-ikon="info"></span><span>Bahan pelaporan bulanan narkotika dan psikotropika (SIPNAP). Jumlah dalam satuan terkecil. Pengiriman resmi tetap dilakukan apoteker penanggung jawab lewat sistem pemerintah.</span></p>
+      <p class="langkah-info"><span>Bahan pelaporan bulanan narkotika dan psikotropika (SIPNAP). Jumlah dalam satuan terkecil. Pengiriman resmi tetap dilakukan apoteker penanggung jawab lewat sistem pemerintah.</span></p>
       <div class="alert" id="statusMutasi"></div>
-      <div class="table-wrap"><table class="table" id="tabelMutasi"></table></div>
-      <div id="rincianMutasi"></div>
+      </section>
+      <section class="card" aria-label="Mutasi per produk">
+        <div class="table-wrap"><table class="table" id="tabelMutasi"></table></div>
+        <div id="rincianMutasi"></div>
+      </section>
     </div>
 
     <!-- Kartu stok -->
-    <div class="panel-tab panel-tab--penuh tersembunyi" role="tabpanel" id="panel-kartu">
+    <div class="stack tersembunyi" role="tabpanel" id="panel-kartu">
+      <section class="card bagian-laporan" aria-label="Saringan dan ringkasan">
       <form class="filter" id="filterKartu">
         <div class="field"><label class="field__label" for="k-produk">Produk</label><select class="control" id="k-produk"></select></div>
         <div class="field"><label class="field__label" for="k-dari">Dari</label><input class="control data" type="date" id="k-dari"></div>
         <div class="field"><label class="field__label" for="k-sampai">Sampai</label><input class="control data" type="date" id="k-sampai"></div>
         <button type="submit" class="btn btn--primary">Tampilkan</button>
-        <button type="button" class="btn btn--outline" id="csvKartu"><span data-ikon="copy"></span>Unduh CSV</button>
+        <button type="button" class="btn btn--outline" id="csvKartu" popovertarget="menuUnduh"><span data-ikon="unduh"></span>Unduh</button>
       </form>
       <div class="kpi" id="kpiKartu"></div>
-      <div class="table-wrap"><table class="table" id="tabelKartu"></table></div>
+      </section>
+      <section class="card" aria-label="Pergerakan stok"><div class="table-wrap"><table class="table" id="tabelKartu"></table></div></section>
     </div>
-  </section>
+
+    <!-- Telusur lot -->
+    <div class="stack tersembunyi" role="tabpanel" id="panel-lot">
+      <section class="card bagian-laporan" aria-label="Cari lot">
+      <form class="filter" id="filterLot">
+        <div class="field"><label class="field__label" for="l-lot">Nomor lot</label><input class="control data" id="l-lot" autocomplete="off" spellcheck="false"></div>
+        <button type="submit" class="btn btn--primary">Telusuri</button>
+        <button type="button" class="btn btn--outline" id="csvLot" popovertarget="menuUnduh"><span data-ikon="unduh"></span>Unduh struk</button>
+      </form>
+      <div class="alert" id="statusLot" role="status"></div>
+      </section>
+      <div class="stack" id="hasilLot"></div>
+    </div>
+    <div class="menu menu--unduh" id="menuUnduh" popover aria-label="Pilih jenis berkas">
+      <button type="button" data-tipe="xlsx">Excel (.xlsx)</button>
+      <button type="button" data-tipe="csv">CSV (.csv)</button>
+    </div>
+  </div>
 </main>
 <script type="module" src="/laporan.js"></script>
 </body>

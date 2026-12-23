@@ -1,5 +1,5 @@
 // Penerimaan per faktur: banyak baris barang, penanda kotak otomatis untuk ditulis di kotak fisik.
-import { $, esc, ikon, pasangIkon, api, tampilPesan, pasangAppbar, formatWaktu, formatTanggal, rupiah, munculkan } from './umum.js';
+import { $, esc, ikon, ilustrasi, pasangIkon, api, tampilPesan, konfirmasi, pasangAppbar, formatWaktu, formatTanggal, rupiah, munculkan } from './umum.js';
 
 let produk = [];
 let lokasi = [];
@@ -12,17 +12,17 @@ function renderBaris() {
     const p = produk.find((x) => x.id === b.produkId);
     return `<div class="rincian__baris baris-faktur" data-i="${i}">
       <div class="field"><label class="field__label" for="b${i}-produk">Produk</label>
-        <select class="control" id="b${i}-produk" data-ubah="produkId" data-kolom="baris.${i}.produkId">${produk.map((x) => `<option value="${x.id}" ${x.id === b.produkId ? 'selected' : ''}>${esc(x.nama)}</option>`).join('')}</select></div>
+        <select class="control" id="b${i}-produk" data-ubah="produkId" data-kolom="baris.${i}.produkId">${produk.map((x) => `<option value="${x.id}" ${x.id === b.produkId ? 'selected' : ''}>${esc(x.nama)}</option>`).join('')}</select><p class="field__msg" data-msg="baris.${i}.produkId"></p></div>
       <div class="field"><label class="field__label" for="b${i}-jumlah">Jumlah ${esc(p?.satuan.kemasan ?? 'kemasan')}</label>
-        <input class="control data" id="b${i}-jumlah" data-ubah="jumlahKotak" data-kolom="baris.${i}.jumlahKotak" type="number" min="1" step="1" inputmode="numeric" value="${b.jumlahKotak ?? ''}"></div>
+        <input class="control data" id="b${i}-jumlah" data-ubah="jumlahKotak" data-kolom="baris.${i}.jumlahKotak" type="number" min="1" step="1" inputmode="numeric" value="${b.jumlahKotak ?? ''}"><p class="field__msg" data-msg="baris.${i}.jumlahKotak"></p></div>
       <div class="field"><label class="field__label" for="b${i}-lot">Lot / batch</label>
-        <input class="control data" id="b${i}-lot" data-ubah="lot" data-kolom="baris.${i}.lot" value="${esc(b.lot)}" autocomplete="off"></div>
+        <input class="control data" id="b${i}-lot" data-ubah="lot" data-kolom="baris.${i}.lot" value="${esc(b.lot)}" autocomplete="off"><p class="field__msg" data-msg="baris.${i}.lot"></p></div>
       <div class="field"><label class="field__label" for="b${i}-ed">Kedaluwarsa</label>
-        <input class="control data" type="date" id="b${i}-ed" data-ubah="kedaluwarsa" data-kolom="baris.${i}.kedaluwarsa" value="${esc(b.kedaluwarsa)}"></div>
+        <input class="control data" type="date" id="b${i}-ed" data-ubah="kedaluwarsa" data-kolom="baris.${i}.kedaluwarsa" value="${esc(b.kedaluwarsa)}"><p class="field__msg" data-msg="baris.${i}.kedaluwarsa"></p></div>
       <div class="field"><label class="field__label" for="b${i}-rak">Lokasi</label>
-        <select class="control data" id="b${i}-rak" data-ubah="rak" data-kolom="baris.${i}.rak">${lokasi.map((l) => `<option value="${esc(l.kode)}" ${l.kode === b.rak ? 'selected' : ''}>${esc(l.kode)} · ${esc(l.nama)}</option>`).join('')}</select></div>
+        <select class="control data" id="b${i}-rak" data-ubah="rak" data-kolom="baris.${i}.rak">${lokasi.map((l) => `<option value="${esc(l.kode)}" ${l.kode === b.rak ? 'selected' : ''}>${esc(l.kode)} · ${esc(l.nama)}</option>`).join('')}</select><p class="field__msg" data-msg="baris.${i}.rak"></p></div>
       <div class="field"><label class="field__label" for="b${i}-harga">Harga beli / ${esc(p?.satuan.kemasan ?? 'kemasan')}</label>
-        <input class="control data" id="b${i}-harga" data-ubah="hargaBeli" data-kolom="baris.${i}.hargaBeli" type="number" min="0" step="100" inputmode="numeric" value="${b.hargaBeli ?? ''}"></div>
+        <input class="control data" id="b${i}-harga" data-ubah="hargaBeli" data-kolom="baris.${i}.hargaBeli" type="number" min="0" step="100" inputmode="numeric" value="${b.hargaBeli ?? ''}"><p class="field__msg" data-msg="baris.${i}.hargaBeli"></p></div>
       <button type="button" class="btn btn--ikon" data-hapus="${i}" aria-label="Hapus baris ${i + 1}" ${baris.length === 1 ? 'disabled' : ''}>${ikon('trash')}</button>
       <div class="rincian__usulan">${p ? `1 ${esc(p.satuan.kemasan)} = ${p.stripPerKotak} ${esc(p.satuan.strip)}${p.bisaEcer ? ` × ${p.butirPerStrip} ${esc(p.satuan.butir)}` : ''}${b.hargaBeli ? ` · subtotal <b class="data">${rupiah((b.jumlahKotak ?? 0) * b.hargaBeli)}</b>` : ''}` : ''}</div>
     </div>`;
@@ -40,13 +40,13 @@ function perbaruiTotal() {
 function tandai(galat) {
   const form = $('formFaktur');
   form.querySelectorAll('[aria-invalid]').forEach((el) => el.removeAttribute('aria-invalid'));
-  form.querySelectorAll('[data-msg]').forEach((el) => { el.innerHTML = ''; });
+  form.querySelectorAll('[data-msg]').forEach((el) => { el.replaceChildren(); });
   let pertama = null;
   for (const g of galat) {
     const el = form.querySelector(`[data-kolom="${g.kolom}"]`);
     const msg = form.querySelector(`[data-msg="${g.kolom}"]`);
     if (el) { el.setAttribute('aria-invalid', 'true'); pertama ??= el; }
-    if (msg) msg.innerHTML = `${ikon('x')}<span>${esc(g.pesan)}</span>`;
+    if (msg) msg.innerHTML = `${ikon('x')}<span>${esc(g.pesan.replace(/^Baris \d+: (.)/, (_, h) => h.toUpperCase()))}</span>`; // sudah di bawah barisnya
   }
   const lain = galat.filter((g) => !form.querySelector(`[data-msg="${g.kolom}"]`));
   if (lain.length) {
@@ -67,7 +67,7 @@ async function muatPemasok(pilih) {
 }
 
 /* ---------- Surat pesanan ---------- */
-const STATUS_SP = { draf: ['Draf', 'badge--disisihkan'], dikirim: ['Dikirim', 'badge--prioritas'], diterima: ['Diterima', 'badge--bebas'], batal: ['Batal', ''] };
+const STATUS_SP = { draf: ['Draf', 'badge--disisihkan'], dikirim: ['Dikirim', 'badge--prioritas'], diterima: ['Diterima', 'badge--ok'], batal: ['Batal', ''] };
 const AKSI_SP = { draf: [['dikirim', 'Tandai dikirim'], ['batal', 'Batalkan']], dikirim: [['diterima', 'Barang diterima'], ['batal', 'Batalkan']], diterima: [], batal: [] };
 
 async function muatSp() {
@@ -81,7 +81,7 @@ async function muatSp() {
       <td data-label=""><div class="aksi">
         <button type="button" class="btn btn--outline btn--kecil" data-cetak-sp="${s.id}">Cetak</button>
         ${AKSI_SP[s.status].map(([st, l]) => `<button type="button" class="btn btn--outline btn--kecil${st === 'batal' ? ' btn--bahaya' : ''}" data-sp="${s.id}" data-status="${st}">${l}</button>`).join('')}
-      </div></td></tr>`).join('') : '<tr><td colspan="6" class="empty">Belum ada surat pesanan.</td></tr>'}</tbody>`;
+      </div></td></tr>`).join('') : '<tr><td colspan="6" class="empty">Belum ada surat pesanan. Pilih pemasok, lalu buat dari daftar obat yang perlu dipesan.</td></tr>'}</tbody>`;
 }
 
 async function muatDaftar() {
@@ -92,14 +92,15 @@ async function muatDaftar() {
     <td class="num" data-label="Kemasan">${f.jumlahKotak}</td>
     <td class="num" data-label="Total">${rupiah(f.total)}</td>
     <td data-label="Dicatat"><span class="sub">${esc(f.dicatatOleh ?? '—')} · ${esc(formatWaktu(f.dicatatPada))}</span></td></tr>`).join('')
-    : '<tr><td colspan="5" class="empty">Belum ada faktur.</td></tr>';
+    : `<tr><td colspan="5" class="empty"><div class="kosong-besar">${ilustrasi('rak')}<b>Belum ada faktur</b><p>Faktur yang disimpan di atas tercatat di sini.</p></div></td></tr>`;
 }
 
 function tampilHasil(f) {
+  $('suksesFaktur').innerHTML = `${ilustrasi('sukses')}<div><b>Faktur ${esc(f.nomor)} tersimpan</b><p class="muted">Stok sudah bertambah. Tinggal menandai kotaknya.</p></div>`;
   $('descHasil').textContent = `Faktur ${f.nomor} · ${f.baris.reduce((n, b) => n + b.penanda.length, 0)} kemasan · total ${rupiah(f.total)}`;
   $('labelKotak').innerHTML = f.baris.flatMap((b) => b.penanda.map((p) => `
     <div class="label-kotak"><span class="label-kotak__id">${esc(p)}</span>
-      <span>${esc(b.produk)}</span><span class="data">Lot ${esc(b.lot)} · ED ${esc(b.kedaluwarsa)} · ${esc(b.rak)}</span></div>`)).join('');
+      <span>${esc(b.produk)}</span><span class="data">Lot ${esc(b.lot)} · ED ${esc(formatTanggal(b.kedaluwarsa))} · ${esc(b.rak)}</span></div>`)).join('');
   munculkan($('kartuHasil'));
   $('judulHasil').focus();
 }
@@ -111,6 +112,7 @@ $('barisFaktur').addEventListener('input', (ev) => {
   const k = el.dataset.ubah;
   baris[i][k] = ['produkId', 'jumlahKotak', 'hargaBeli'].includes(k) ? angka(el.value) : el.value;
   el.removeAttribute('aria-invalid');
+  el.parentElement.querySelector('[data-msg]').replaceChildren();
   if (k === 'produkId') renderBaris(); else {
     el.closest('[data-i]').querySelector('.rincian__usulan').innerHTML = (() => {
       const p = produk.find((x) => x.id === baris[i].produkId);
@@ -125,6 +127,7 @@ $('barisFaktur').addEventListener('click', (ev) => {
   baris.splice(Number(h.dataset.hapus), 1);
   renderBaris();
 });
+$('cetakLabel').onclick = () => window.print();
 $('tambahBaris').onclick = () => {
   baris.push(barisKosong());
   renderBaris();
@@ -151,7 +154,7 @@ $('daftarSp').addEventListener('click', async (ev) => {
   if (cetak) { window.open(`/sp-cetak.html?id=${cetak.dataset.cetakSp}`, 'cetak-sp', 'width=900,height=900'); return; }
   const b = ev.target.closest('[data-status]');
   if (!b) return;
-  if (b.dataset.status === 'batal' && !confirm('Batalkan surat pesanan ini?')) return;
+  if (b.dataset.status === 'batal' && !await konfirmasi({ judul: 'Batalkan surat pesanan ini?', isi: 'Statusnya menjadi Batal.', aksi: 'Batalkan SP' })) return;
   try {
     await api('PUT', `/api/sp/${b.dataset.sp}/status`, { status: b.dataset.status });
     tampilPesan($('pesanSp'), 'ok', '');
@@ -182,18 +185,19 @@ $('formFaktur').addEventListener('submit', async (ev) => {
 (async () => {
   pasangIkon();
   await pasangAppbar({ aktif: 'penerimaan', saatBerubah: () => location.reload() });
-  [produk, lokasi] = await Promise.all([api('GET', '/api/produk'), api('GET', '/api/lokasi')]);
-  $('f-tanggal').value = new Date().toLocaleDateString('sv-SE');
-  $('sp-tanggal').value = $('f-tanggal').value;
-  if (!produk.length || !lokasi.length) {
-    $('formFaktur').innerHTML = `<div class="alert alert--info">${ikon('info')}<span>Tambahkan produk dan lokasi di Master data sebelum menerima barang.</span></div>`;
-  } else {
-    baris.push(barisKosong());
-    renderBaris();
+  try {
+    [produk, lokasi] = await Promise.all([api('GET', '/api/produk'), api('GET', '/api/lokasi')]);
+    $('f-tanggal').value = new Date().toLocaleDateString('sv-SE');
+    $('sp-tanggal').value = $('f-tanggal').value;
+    if (!produk.length || !lokasi.length) {
+      $('formFaktur').innerHTML = `<div class="alert alert--info">${ikon('info')}<span>Tambahkan produk dan lokasi di Master data sebelum menerima barang.</span></div>`;
+    } else {
+      baris.push(barisKosong());
+      renderBaris();
+    }
     await muatPemasok();
-  }
-  await muatPemasok();
-  await muatSp();
-  await muatDaftar();
+    await muatSp();
+    await muatDaftar();
+  } catch (e) { tampilPesan($('pesanGlobal'), 'galat', e.message); }
   if (location.hash === '#sp') $('sp').scrollIntoView();
 })();

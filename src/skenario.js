@@ -60,7 +60,8 @@ export function muatSkenario(db, nama) {
   // Pengaman kedua (selain rute API): skenario menghapus seluruh stok, jadi tidak pernah boleh di data asli.
   if (db.mode === 'utama') throw new Error('Skenario hanya boleh dimuat di sandbox');
   const kosongkan = () => {
-    db.exec(`DELETE FROM retur_penjualan; DELETE FROM rincian_penjualan; DELETE FROM baris_penjualan; DELETE FROM penjualan;
+    db.exec(`DELETE FROM opname_baris; DELETE FROM opname; DELETE FROM mutasi_stok; DELETE FROM dokumen_keluar;
+      DELETE FROM retur_penjualan; DELETE FROM rincian_penjualan; DELETE FROM baris_penjualan; DELETE FROM penjualan;
       DELETE FROM strip_terbuka; DELETE FROM kotak; DELETE FROM faktur; DELETE FROM produk; DELETE FROM lokasi;
       DELETE FROM sqlite_sequence WHERE name NOT IN ('audit', 'pemasok');`);
     db.prepare("UPDATE pengaturan SET nilai = ? WHERE kunci = 'tanggal_simulasi'").run(TANGGAL_SIMULASI_AWAL);

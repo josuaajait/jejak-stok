@@ -1,10 +1,16 @@
 // Layar Latihan (P7). Server menghitung kunci jawaban dengan mesin alokasi yang sama dengan kasir.
-import { $, esc, ikon, pasangIkon, api, tampilPesan, pasangAppbar, htmlKotak, munculkan } from './umum.js';
+import { $, esc, ikon, ilustrasi, pasangIkon, api, tampilPesan, pasangAppbar, htmlKotak, munculkan, formatTanggal } from './umum.js';
 
 const st = { latihan: null, rincian: [] };
 const label = (satuan) => (satuan === 'strip' ? 'strip' : 'butir');
 const teksRincian = (rs) => rs.map((r) => `${r.penanda} ${r.jumlah}`).join(' + ') || 'tidak ada';
 const angka = (v) => (v.trim() === '' ? null : Number(v));
+
+// Fokus saja hanya menggulir seperlunya; di ponsel isinya jadi mengintip di tepi bawah.
+function tuju(id) {
+  $(id).focus({ preventScroll: true });
+  $(id).closest('section').scrollIntoView({ block: 'start' });
+}
 
 /* ---------- Pilih soal ---------- */
 async function muatBank() {
@@ -37,16 +43,16 @@ function tampilLatihan(l) {
   $('ceritaSoal').textContent = l.cerita;
   const s = label(l.pesanan.satuan);
   $('metaSoal').innerHTML = `
-    <span class="badge badge--prioritas">${ikon(l.pesanan.satuan === 'strip' ? 'layers' : 'pill')}Pesanan ${l.pesanan.jumlah} ${s}</span>
-    <span class="badge">${ikon('clock')}Tanggal simulasi ${esc(l.tanggalSimulasi)}</span>
-    <span class="badge">${ikon('copy')}${esc(l.produk.nama)} · ${l.produk.stripPerKotak}×${l.produk.butirPerStrip}</span>
+    <span class="badge badge--prioritas">Pesanan ${l.pesanan.jumlah} ${s}</span>
+    <span class="badge">Tanggal simulasi ${esc(formatTanggal(l.tanggalSimulasi))}</span>
+    <span class="badge">${esc(l.produk.nama)} · ${l.produk.stripPerKotak}×${l.produk.butirPerStrip}</span>
     <span class="badge">Percobaan ke-${l.percobaan.length + 1}</span>`;
 
   // Tanpa status/prioritas: peserta yang menentukan urutan FEFO.
   $('kondisiVisual').innerHTML = l.kondisiAwal.map((k) => htmlKotak(k, l.produk)).join('');
   $('kondisiAwal').innerHTML = l.kondisiAwal.map((k) => `<tr>
     <td data-label="Kotak"><span class="kotak-id">${esc(k.penanda)}</span>${k.terbuka ? ' <span class="muted">(terbuka)</span>' : ''}<span class="sub data nowrap">${esc(k.lot)} · ${esc(k.rak)}</span></td>
-    <td class="data nowrap" data-label="Kedaluwarsa">${esc(k.kedaluwarsa)}</td>
+    <td class="data nowrap" data-label="Kedaluwarsa">${esc(formatTanggal(k.kedaluwarsa))}</td>
     <td class="num" data-label="Strip utuh">${k.stripUtuh}</td>
     <td data-label="Strip terbuka">${k.stripTerbuka.map((x) => `<span class="nowrap"><span class="data">${esc(x.penanda)}</span> <span class="muted">· ${x.sisaButir} butir</span></span>`).join('<br>') || '<span class="muted">—</span>'}</td>
     <td class="num" data-label="Total butir">${k.totalButir}</td></tr>`).join('');
@@ -80,7 +86,7 @@ function tampilLatihan(l) {
   $('kartuKosong').classList.add('tersembunyi');
   munculkan($('kartuSoal'));
   $('kartuHasil').classList.add('tersembunyi');
-  $('judulSoal').focus();
+  tuju('judulSoal');
 }
 
 function renderRincian() {
@@ -186,13 +192,15 @@ function tampilHasil(h) {
   $('pembahasan').innerHTML = k.pembahasan.map((p) => `<li class="${esc(p.jenis)}">${esc(p.teks)}</li>`).join('');
 
   munculkan($('kartuHasil'));
-  $('judulHasil').focus();
+  tuju('judulHasil');
 }
 
 /* ---------- Pasang ---------- */
 $('daftarSoal').addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-soal]');
-  if (b) mulai({ soalId: b.dataset.soal });
+  if (!b) return;
+  tampilPesan($('pesanSoal'), 'galat', '');
+  mulai({ soalId: b.dataset.soal }).catch((e) => tampilPesan($('pesanSoal'), 'galat', e.message));
 });
 
 $('formDariKasir').addEventListener('submit', async (ev) => {
@@ -206,7 +214,7 @@ $('formDariKasir').addEventListener('submit', async (ev) => {
     return;
   }
   $('k-jumlah').removeAttribute('aria-invalid');
-  msg.innerHTML = '';
+  msg.replaceChildren();
   try {
     await mulai({ dariKasir: {
       produkId: Number($('k-produkId').value), jumlah,
@@ -242,14 +250,15 @@ $('prediksiSisa').addEventListener('input', (ev) => ev.target.removeAttribute('a
 $('formPrediksi').addEventListener('submit', periksa);
 $('tombolUlangi').onclick = async () => {
   // Kondisi awal dibaca ulang dari salinan soal di server.
-  tampilLatihan(await api('GET', `/api/latihan/${st.latihan.id}`));
+  try { tampilLatihan(await api('GET', `/api/latihan/${st.latihan.id}`)); } catch (e) { tampilPesan($('statusHasil'), 'galat', e.message); return; }
   $('kartuSoal').scrollIntoView({ block: 'start' });
 };
 
 (async () => {
   pasangIkon();
   await pasangAppbar({ aktif: 'latihan', saatBerubah: muatProduk });
-  await Promise.all([muatBank(), muatProduk()]);
+  $('kartuKosong').innerHTML = `<div class="kosong-besar">${ilustrasi('rak')}<b>Pilih satu soal</b><p>Tebak kotak mana yang harus diambil dulu, lalu periksa jawabannya.</p></div>`;
+  try { await Promise.all([muatBank(), muatProduk()]); } catch (e) { tampilPesan($('pesanSoal'), 'galat', e.message); return; }
   const id = new URLSearchParams(location.search).get('id');
   if (id) {
     try { tampilLatihan(await api('GET', `/api/latihan/${encodeURIComponent(id)}`)); } catch { history.replaceState(null, '', location.pathname); }

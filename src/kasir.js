@@ -194,6 +194,10 @@ export function simpanPenjualan(db, masukan, opsi = {}) {
 
     const resep = periksaResep(masukan.resep, syaratResep(hasil));
     const total = hasil.reduce((n, h) => n + h.subtotal, 0);
+    // Total yang dilihat kasir dan pembeli; berbeda bila harga diubah selagi struk terbuka.
+    if (masukan.total !== undefined && masukan.total !== total) {
+      throw new GalatPengguna(409, `Harga berubah: total sekarang Rp${total.toLocaleString('id-ID')}. Periksa total baru, lalu simpan lagi.`);
+    }
     const bayar = periksaBayar(masukan.pembayaran, total);
 
     const { lastInsertRowid } = db.prepare(`
