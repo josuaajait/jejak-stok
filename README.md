@@ -80,6 +80,20 @@ npm run pulihkan-sandi -- <username> [--data <folder>]
 
 Perintah ini mencetak sandi sementara yang wajib diganti saat masuk, dan tindakannya tercatat di jejak audit.
 
+## Pemecahan masalah
+
+**`npm start` gagal dengan `ENOENT` atau `Could not read package.json`**
+
+Jalankan `npm start` dari folder yang berisi `package.json`. Jika baru selesai menjalankan `git clone`, ketik `cd jejak-stok` terlebih dahulu.
+
+**`ERR_MODULE_NOT_FOUND` menyebut `src/data/katalog-obat.js`**
+
+Beberapa versi awal belum menyertakan katalog contoh untuk sandbox. Jika kamu memakai Git dan sedang berada di branch `main`, jalankan `git pull --ff-only`, lalu ulangi `npm start`. Jika memakai ZIP, unduh versi terbaru dan ekstrak ke folder baru. Simpan folder `data/` lama karena berisi data apotek.
+
+**Port 3000 sudah dipakai (`EADDRINUSE`)**
+
+Cek apakah JejakStok sudah berjalan di <http://localhost:3000>. Jika aplikasi lain memakai port tersebut, jalankan `node src/server.js --port 3001`, lalu buka <http://localhost:3001>. Biarkan terminal tetap terbuka selama memakai JejakStok.
+
 ## Pengujian
 
 ```bash
