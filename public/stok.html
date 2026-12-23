@@ -5,9 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>JejakStok · Pengendalian stok</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2324406B'/%3E%3Cpath d='M13 7h6v6h6v6h-6v6h-6v-6H7v-6h6z' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Fira+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" media="print">
+<script src="/tema.js"></script>
 <link rel="stylesheet" href="/tokens.css">
 <link rel="stylesheet" href="/ui.css">
 </head>
@@ -15,42 +17,49 @@
 <header class="appbar" id="appbar"></header>
 
 <main class="layout layout--penuh">
-  <section class="card" aria-labelledby="judulStok">
-    <div class="card__header">
-      <h1 class="card__title" id="judulStok">Pengendalian stok</h1>
+  <div class="stack">
+    <div class="kepala">
+      <h1 class="kepala__judul" id="judulStok">Pengendalian stok</h1>
       <p class="card__desc">Stok opname, pindah lokasi, retur ke pemasok, dan pemusnahan. Semuanya tercatat di kartu stok dan jejak audit.</p>
     </div>
     <div class="tab" role="tablist" aria-label="Bagian pengendalian stok" id="tab"></div>
+    <div class="alert" id="pesanStok" role="alert"></div>
 
     <!-- Stok opname -->
-    <div class="panel-tab panel-tab--penuh tersembunyi" role="tabpanel" id="panel-opname">
+    <div class="stack tersembunyi" role="tabpanel" id="panel-opname">
+      <section class="card bagian-laporan" aria-label="Mulai opname">
       <form class="filter" id="formMulai">
         <div class="field"><label class="field__label" for="o-lokasi">Lokasi</label><select class="control" id="o-lokasi"></select></div>
-        <button type="submit" class="btn btn--primary"><span data-ikon="plus"></span>Mulai opname</button>
+        <button type="submit" class="btn btn--primary">Mulai opname</button>
         <p class="field__desc">Selama opname, kotak di lokasi ini tidak bisa dijual, diterima, atau dipindah.</p>
       </form>
       <div class="alert" id="pesanOpname" role="status" aria-live="polite"></div>
-      <div class="table-wrap"><table class="table" id="daftarOpname"></table></div>
+      </section>
       <div id="detailOpname"></div>
+      <section class="card" aria-labelledby="judulOpname">
+        <div class="card__header"><h2 class="card__title" id="judulOpname">Daftar opname</h2></div>
+        <div class="table-wrap"><table class="table" id="daftarOpname"></table></div>
+      </section>
     </div>
 
     <!-- Pindah lokasi -->
-    <div class="panel-tab panel-tab--penuh tersembunyi" role="tabpanel" id="panel-pindah">
-      <form class="form" id="formPindah" novalidate>
+    <div class="stack tersembunyi" role="tabpanel" id="panel-pindah">
+      <form class="card form" id="formPindah" novalidate>
         <div class="filter">
           <div class="field"><label class="field__label" for="p-asal">Tampilkan dari lokasi</label><select class="control" id="p-asal"></select></div>
           <div class="field"><label class="field__label" for="p-ke">Pindahkan ke</label><select class="control" id="p-ke"></select></div>
           <div class="field" style="flex:1 1 220px"><label class="field__label" for="p-alasan">Alasan (opsional)</label><input class="control" id="p-alasan" placeholder="mis. stok rak menipis"></div>
-          <button type="submit" class="btn btn--primary"><span data-ikon="arrow"></span>Pindahkan kotak terpilih</button>
+          <button type="submit" class="btn btn--primary">Pindahkan kotak terpilih</button>
         </div>
         <div class="alert" id="pesanPindah" role="status" aria-live="polite"></div>
-        <div class="table-wrap"><table class="table" id="tabelPindah"></table></div>
+        <p class="terpilih" id="terpilihPindah" aria-live="polite"></p>
+        <div class="table-wrap tabel-pilih" tabindex="0" role="region" aria-label="Kotak yang bisa dipindah"><table class="table" id="tabelPindah"></table></div>
       </form>
     </div>
 
     <!-- Retur pemasok & pemusnahan -->
-    <div class="panel-tab panel-tab--penuh tersembunyi" role="tabpanel" id="panel-keluar">
-      <form class="form" id="formKeluar" novalidate>
+    <div class="stack tersembunyi" role="tabpanel" id="panel-keluar">
+      <form class="card form" id="formKeluar" novalidate>
         <fieldset class="segmen" style="max-width: 420px">
           <legend class="field__label">Jenis</legend>
           <div class="segmen__pilihan">
@@ -61,7 +70,7 @@
         <div class="form-baris">
           <div class="field"><label class="field__label" for="k-tanggal">Tanggal</label><input class="control data" type="date" id="k-tanggal" data-kolom="tanggal"><p class="field__msg" data-msg="tanggal"></p></div>
           <div class="field" id="bidangPemasok"><label class="field__label" for="k-pemasok">Pemasok tujuan</label><select class="control" id="k-pemasok" data-kolom="pemasokId"></select><p class="field__msg" data-msg="pemasokId"></p></div>
-          <div class="field" style="grid-column: span 2"><label class="field__label" for="k-alasan">Alasan</label><input class="control" id="k-alasan" data-kolom="alasan" placeholder="mis. kedaluwarsa, rusak, salah kirim"><p class="field__msg" data-msg="alasan"></p></div>
+          <div class="field field--lebar"><label class="field__label" for="k-alasan">Alasan</label><input class="control" id="k-alasan" data-kolom="alasan" placeholder="mis. kedaluwarsa, rusak, salah kirim"><p class="field__msg" data-msg="alasan"></p></div>
         </div>
         <div class="form-baris tersembunyi" id="bidangPemusnahan">
           <div class="field"><label class="field__label" for="k-saksi1">Saksi 1</label><input class="control" id="k-saksi1" data-kolom="saksi"></div>
@@ -71,16 +80,19 @@
           <p class="field__msg" data-msg="saksi" style="grid-column: 1 / -1"></p>
         </div>
         <p class="field__desc">Seluruh sisa isi kotak terpilih dikeluarkan dari stok. Hanya Apoteker atau Admin yang bisa menyimpan.</p>
-        <div class="table-wrap"><table class="table" id="tabelKeluar"></table></div>
+        <p class="terpilih" id="terpilihKeluar" aria-live="polite"></p>
+        <div class="table-wrap tabel-pilih" tabindex="0" role="region" aria-label="Kotak yang bisa dikeluarkan"><table class="table" id="tabelKeluar"></table></div>
         <p class="field__msg" data-msg="penanda"></p>
-        <div class="aksi"><button type="submit" class="btn btn--primary" id="tombolKeluar"><span data-ikon="receipt"></span>Simpan dokumen</button></div>
+        <div class="aksi"><button type="submit" class="btn btn--primary">Simpan dokumen</button></div>
         <div class="alert" id="pesanKeluar" role="status" aria-live="polite"></div>
       </form>
       <div id="dokumenTerakhir"></div>
-      <h2 class="subjudul">Dokumen tercatat</h2>
-      <div class="table-wrap"><table class="table" id="daftarDokumen"></table></div>
+      <section class="card" aria-labelledby="judulDokumen">
+        <div class="card__header"><h2 class="card__title" id="judulDokumen">Dokumen tercatat</h2></div>
+        <div class="table-wrap"><table class="table" id="daftarDokumen"></table></div>
+      </section>
     </div>
-  </section>
+  </div>
 </main>
 <script type="module" src="/stok.js"></script>
 </body>

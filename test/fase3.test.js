@@ -152,3 +152,18 @@ test('pemusnahan butuh 2 saksi dan cara; laporan mutasi psikotropika seimbang de
   assert.match(a.pemasukan[0].referensi, /Faktur F-1/);
   assert.equal((await ttk('GET', '/api/laporan/mutasi')).status, 403);
 });
+
+// Diletakkan terakhir: memakai opname, mutasi, dan dokumen dari uji di atas, lalu pindah ke sandbox.
+test('skenario bisa dimuat di sandbox yang disalin dari data asli berisi opname, mutasi, dan dokumen', async () => {
+  const jumlah = (db) => ['opname', 'opname_baris', 'mutasi_stok', 'dokumen_keluar'].map((t) => db.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get().n);
+  const asli = jumlah(uji.utama);
+  assert.ok(asli.every((n) => n > 0), `data asli harus berisi catatan: ${asli}`);
+  await admin('PUT', '/api/mode', { mode: 'sandbox' });
+  for (const nama of ['U1', 'SINTETIS']) {
+    assert.equal((await admin('POST', '/api/sandbox/reset', {})).status, 200);
+    const r = await admin('POST', `/api/skenario/${nama}`, {});
+    assert.equal(r.status, 200, JSON.stringify(r.isi));
+    assert.deepEqual(jumlah(uji.db()), [0, 0, 0, 0], 'catatan stok lama ikut dikosongkan');
+  }
+  assert.deepEqual(jumlah(uji.utama), asli, 'data asli tidak tersentuh');
+});

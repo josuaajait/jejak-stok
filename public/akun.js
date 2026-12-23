@@ -4,7 +4,7 @@ import { $, esc, ikon, pasangIkon, api, tampilPesan, pasangAppbar } from './umum
 function tandai(galat) {
   const form = $('formSandi');
   form.querySelectorAll('[aria-invalid]').forEach((el) => el.removeAttribute('aria-invalid'));
-  form.querySelectorAll('[data-msg]').forEach((el) => { el.innerHTML = ''; });
+  form.querySelectorAll('[data-msg]').forEach((el) => { el.replaceChildren(); });
   let pertama = null;
   for (const g of galat) {
     const el = form.querySelector(`[data-kolom="${g.kolom}"]`);
@@ -18,7 +18,9 @@ function tandai(galat) {
 (async () => {
   pasangIkon();
   const sesi = await pasangAppbar({ aktif: 'akun' });
-  $('infoAkun').textContent = `${sesi.pengguna.nama} · ${sesi.pengguna.username} · ${sesi.peranLabel}`;
+  const { nama, username } = sesi.pengguna;
+  $('infoAkun').innerHTML = `<span class="inisial" aria-hidden="true">${esc([...nama.trim()][0]?.toUpperCase() ?? '?')}</span>
+    <div><b>${esc(nama)}</b><span class="sub data">${esc(username)}</span></div><span class="badge">${esc(sesi.peranLabel)}</span>`;
   if (sesi.pengguna.wajibGantiSandi) {
     tampilPesan($('wajibGanti'), 'peringatan', 'Kamu masuk dengan kata sandi sementara. Buat kata sandi baru sebelum melanjutkan.');
     $('s-lama').previousElementSibling.textContent = 'Kata sandi sementara';

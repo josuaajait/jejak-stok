@@ -5,9 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>JejakStok · Latihan</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2324406B'/%3E%3Cpath d='M13 7h6v6h6v6h-6v6h-6v-6H7v-6h6z' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Fira+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" media="print">
+<script src="/tema.js"></script>
 <link rel="stylesheet" href="/tokens.css">
 <link rel="stylesheet" href="/ui.css">
 </head>
@@ -15,18 +17,26 @@
 <header class="appbar" id="appbar"></header>
 
 <main class="layout layout--kasir">
+  <div class="stack">
   <section class="card" aria-labelledby="judulPilih">
     <div class="card__header">
       <h1 class="card__title" id="judulPilih">Latihan</h1>
       <p class="card__desc">Prediksi asal barang dan sisa kotak, lalu bandingkan dengan perhitungan yang juga dipakai kasir.</p>
     </div>
     <div class="card__body">
-      <p class="langkah-info"><span data-ikon="copy"></span><span>Setiap soal memakai salinan kondisi awal sendiri. Buku stok dan riwayat kasir tidak berubah.</span></p>
+      <p class="langkah-info"><span>Setiap soal memakai salinan kondisi awal sendiri. Buku stok dan riwayat kasir tidak berubah.</span></p>
       <h2 class="subjudul">Soal dari skenario</h2>
       <ul class="soal-daftar" id="daftarSoal"></ul>
+      <div class="alert" id="pesanSoal" role="alert"></div>
 
-      <hr class="pemisah">
-      <h2 class="subjudul">Soal dari rak kasir sekarang</h2>
+    </div>
+  </section>
+  <section class="card" aria-labelledby="judulDariKasir">
+    <div class="card__header">
+      <h2 class="card__title" id="judulDariKasir">Soal dari rak kasir</h2>
+      <p class="card__desc">Buat soal sendiri dari isi rak sekarang.</p>
+    </div>
+    <div class="card__body">
       <form class="form" id="formDariKasir" novalidate>
         <div class="field">
           <label class="field__label" for="k-produkId">Produk</label>
@@ -40,19 +50,19 @@
         <fieldset class="segmen">
           <legend class="field__label">Satuan</legend>
           <div class="segmen__pilihan">
-            <label><input type="radio" name="k-satuan" value="strip" checked><span data-ikon="layers"></span>Strip</label>
-            <label><input type="radio" name="k-satuan" value="butir"><span data-ikon="pill"></span>Butir</label>
+            <label><input type="radio" name="k-satuan" value="strip" checked>Strip</label>
+            <label><input type="radio" name="k-satuan" value="butir">Butir</label>
           </div>
         </fieldset>
-        <button type="submit" class="btn btn--outline"><span data-ikon="copy"></span>Buat soal dari rak kasir</button>
+        <button type="submit" class="btn btn--outline">Buat soal dari rak kasir</button>
         <div class="alert" id="pesanDariKasir" role="status" aria-live="polite"></div>
       </form>
     </div>
   </section>
+  </div>
 
   <div class="stack">
     <section class="card" id="kartuKosong">
-      <div class="empty">Pilih soal di samping untuk mulai berlatih.</div>
     </section>
 
     <section class="card tersembunyi" id="kartuSoal" aria-labelledby="judulSoal">
@@ -62,7 +72,7 @@
         <div class="meta-soal" id="metaSoal"></div>
       </div>
       <div class="card__body"><div class="rak-visual" id="kondisiVisual" aria-label="Kondisi awal soal"></div></div>
-      <details class="tabel-detail">
+      <details class="alasan">
         <summary>Lihat sebagai tabel</summary>
       <div class="table-wrap">
         <table class="table">
@@ -75,22 +85,26 @@
         </table>
       </div>
       </details>
-      <div class="card__body form" style="padding-top: var(--space-xl)">
+      <div class="card__body form">
         <div class="alert" id="infoAktual"></div>
         <p class="pertanyaan" id="pertanyaan"></p>
 
         <form class="form" id="formPrediksi" novalidate>
-          <h3 class="subjudul" style="margin-top: 0">1. Asal barang, berurutan</h3>
+          <section class="langkah" aria-labelledby="langkah1">
+          <h3 class="langkah__judul" id="langkah1"><span class="langkah__nomor" aria-hidden="true">1</span>Asal barang, berurutan</h3>
           <label class="cek"><input type="checkbox" id="tidakBisa">Pesanan tidak bisa dipenuhi</label>
           <div class="rincian" id="prediksiRincian"></div>
           <button type="button" class="btn btn--tipis" id="tambahPrediksi"><span data-ikon="plus"></span>Tambah kotak</button>
+          </section>
 
-          <h3 class="subjudul">2. Sisa tiap kotak sesudah transaksi</h3>
+          <section class="langkah" aria-labelledby="langkah2">
+          <h3 class="langkah__judul" id="langkah2"><span class="langkah__nomor" aria-hidden="true">2</span>Sisa tiap kotak sesudah transaksi</h3>
           <p class="field__desc" id="dasarSisa"></p>
           <div class="form" id="prediksiSisa"></div>
+          </section>
 
           <div class="alert" id="galatPrediksi"></div>
-          <button type="submit" class="btn btn--primary" id="tombolPeriksa"><span data-ikon="check"></span>Periksa jawaban</button>
+          <button type="submit" class="btn btn--primary" id="tombolPeriksa">Periksa jawaban</button>
         </form>
       </div>
     </section>
@@ -107,8 +121,8 @@
         <div class="jawaban" id="jawaban"></div>
         <h3 class="subjudul">Langkah perhitungan FEFO</h3>
         <ol class="pembahasan" id="pembahasan"></ol>
-        <div class="aksi" style="margin-top: var(--space-xl)">
-          <button type="button" class="btn btn--primary" id="tombolUlangi"><span data-ikon="rotate"></span>Ulangi soal</button>
+        <div class="aksi aksi--jarak">
+          <button type="button" class="btn btn--primary" id="tombolUlangi">Ulangi soal</button>
         </div>
       </div>
     </section>

@@ -1,7 +1,7 @@
 // Kasir: struk berisi banyak produk. Tiap baris punya usulan FEFO dan rincian asal yang dicocokkan
 // dengan kotak fisik. Semua perhitungan (usulan, pemeriksaan, kemasan, harga) dilakukan server.
 import {
-  $, esc, ikon, pasangIkon, api, tampilPesan, pasangAppbar, htmlTransaksi, htmlKotak, munculkan, rupiah,
+  $, esc, ikon, pasangIkon, api, tampilPesan, konfirmasi, pasangAppbar, htmlTransaksi, htmlKotak, munculkan, rupiah, formatTanggal,
 } from './umum.js';
 
 const st = {
@@ -40,7 +40,7 @@ function perbaruiSatuan() {
   if (!ecer && butir.checked) document.querySelector('input[name="satuan"][value="strip"]').checked = true;
   $('f-satuan-desc').textContent = !p ? '' : ecer ? `Pesanan ${p.satuan.strip} hanya dipenuhi ${p.satuan.strip} utuh.` : `${p.nama} tidak dijual per ${p.satuan.butir}.`;
   $('f-harga').innerHTML = !p ? '' : `${rupiah(p.hargaJual.strip)} / ${esc(p.satuan.strip)}${ecer ? ` · ${rupiah(p.hargaJual.butir)} / ${esc(p.satuan.butir)}` : ''}`
-    + (ref?.wajibResep.includes(p.golongan) ? ` · <span class="badge badge--${esc(p.golongan)}">${esc(ref.golongan[p.golongan])}: perlu resep</span>` : '');
+    + (ref?.wajibResep.includes(p.golongan) ? ` <span class="badge badge--${esc(p.golongan)}">${esc(ref.golongan[p.golongan])}: perlu resep</span>` : '');
 }
 
 async function tambahBaris(ev) {
@@ -56,7 +56,7 @@ async function tambahBaris(ev) {
     return;
   }
   $('f-jumlah').removeAttribute('aria-invalid');
-  msg.innerHTML = '';
+  msg.replaceChildren();
   $('tombolTambah').disabled = true;
   try {
     const usulan = await api('POST', '/api/kasir/usulan', { produkId: p.id, jumlah, satuan });
@@ -68,7 +68,9 @@ async function tambahBaris(ev) {
     tampilPesan($('pesanTambah'), 'ok', '');
     renderSemua();
     jadwalPratinjau(0);
-    document.querySelector(`[data-baris="${st.baris.at(-1).id}"]`)?.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    const baru = document.querySelector(`[data-baris="${st.baris.at(-1).id}"]`);
+    baru.querySelector(rincian[0].penanda ? '[data-kolom="dicocokkan"]' : '[data-kolom="penanda"]').focus({ preventScroll: true });
+    baru.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   } catch (e) {
     tampilPesan($('pesanTambah'), 'galat', e.message);
   } finally {
@@ -80,7 +82,7 @@ async function tambahBaris(ev) {
 function opsiKotak(b, pilihan) {
   const s = label(b.produk, b.satuan);
   return `<option value="" ${pilihan ? '' : 'selected'}>Pilih kotak…</option>${b.usulan.sumber.map((k) => {
-    const teks = k.bisaDipilih ? `${k.penanda} · ${k.lot} · exp ${k.kedaluwarsa} · bisa ${k.kapasitas} ${s}` : `${k.penanda} · ${k.lot} · tidak bisa: ${k.alasan}`;
+    const teks = k.bisaDipilih ? `${k.penanda} · exp ${formatTanggal(k.kedaluwarsa)} · bisa ${k.kapasitas} ${s} · ${k.lot}` : `${k.penanda} · ${k.lot} · tidak bisa: ${k.alasan}`;
     return `<option value="${esc(k.penanda)}" ${k.penanda === pilihan ? 'selected' : ''} ${k.bisaDipilih ? '' : 'disabled'}>${esc(teks)}</option>`;
   }).join('')}`;
 }
@@ -88,27 +90,32 @@ function opsiKotak(b, pilihan) {
 function teksUsulanRincian(b, r) {
   const u = b.usulan.rincian.find((x) => x.penanda === r.penanda);
   if (!r.penanda) return '<span>Pilih kotak tempat obat diambil.</span>';
-  if (!u) return `<span class="badge badge--disisihkan">${ikon('alert')}Di luar usulan FEFO</span>`;
-  if (u.jumlah !== r.jumlah) return `<span>Usulan FEFO: ${u.jumlah}</span><span class="badge badge--disisihkan">${ikon('alert')}Dikoreksi</span>`;
-  return `<span>${ikon('check')} Sama dengan usulan FEFO</span>`;
+  if (!u) return `<span class="badge badge--disisihkan">Di luar usulan FEFO</span>`;
+  if (u.jumlah !== r.jumlah) return `<span>Usulan FEFO: ${u.jumlah}</span><span class="badge badge--disisihkan">Dikoreksi</span>`;
+  return `<span>Sama dengan usulan FEFO</span>`;
 }
 
 function htmlBaris(b, nomor) {
   const s = label(b.produk, b.satuan);
   const u = b.usulan;
-  const teksUsulan = u.rincian.map((r) => `${r.penanda} ${r.jumlah}`).join(' + ') || 'tidak ada';
-  const alasan = [...u.langkah.map((l) => `<li>${ikon('check')}<span>${esc(l.teks)}</span></li>`),
-    ...u.dilewati.map((d) => `<li>${ikon('info')}<span>Lewati <b class="data">${esc(d.penanda)}</b>: ${esc(d.alasan)}</span></li>`)].join('');
-  return `<section class="card baris-struk animasi-muncul" data-baris="${b.id}" aria-labelledby="judul-b${b.id}">
+  const usulan = u.rincian.map((r) => {
+    const k = u.sumber.find((x) => x.penanda === r.penanda);
+    return `<li><b class="data">${esc(r.penanda)}</b><strong class="data">${r.jumlah} ${esc(s)}</strong><span>${esc(k.rak)} · lot ${esc(k.lot)} · exp ${esc(formatTanggal(k.kedaluwarsa))}</span></li>`;
+  }).join('');
+  const alasan = [...u.langkah.map((l) => `<li>${esc(l.teks)}</li>`),
+    ...u.dilewati.map((d) => `<li><span>Lewati <b class="data">${esc(d.penanda)}</b>: ${esc(d.alasan)}</span></li>`)].join('');
+  return `<section class="card baris-struk" data-baris="${b.id}" aria-labelledby="judul-b${b.id}">
     <div class="card__header baris-struk__kepala">
       <div>
         <h2 class="card__title" id="judul-b${b.id}">${nomor}. ${esc(b.produk.nama)} · ${b.jumlah} ${esc(s)}</h2>
-        <p class="card__desc">${rupiah(u.hargaSatuan)} / ${esc(s)} = <b>${rupiah(u.subtotal)}</b> · Usulan FEFO: <b class="data">${esc(teksUsulan)}</b></p>
+        <p class="card__desc">${rupiah(u.hargaSatuan)} / ${esc(s)}</p>
       </div>
+      <span class="baris-struk__harga">${rupiah(u.subtotal)}</span>
       <button type="button" class="btn btn--ikon" data-hapus-baris="${b.id}" aria-label="Hapus ${esc(b.produk.nama)} dari struk">${ikon('trash')}</button>
     </div>
     <div class="card__body form">
       ${u.cukup ? '' : `<div class="alert alert--peringatan">${ikon('alert')}<span>Stok layak tidak cukup: kurang ${u.kurang} ${esc(s)}. Baris ini tidak bisa disimpan sampai rincian sama dengan pesanan.</span></div>`}
+      ${usulan ? `<div class="usulan"><span class="usulan__judul">Ambil dari (usulan FEFO)</span><ol>${usulan}</ol></div>` : ''}
       <div class="rincian">${b.rincian.map((r, i) => `
         <div class="rincian__baris" data-i="${i}">
           <div class="field"><label class="field__label" for="r-${b.id}-${i}-k">Kotak asal ${i + 1}</label>
@@ -117,6 +124,7 @@ function htmlBaris(b, nomor) {
             <input class="control data" id="r-${b.id}-${i}-j" data-kolom="jumlah" type="number" min="1" step="1" inputmode="numeric" value="${r.jumlah ?? ''}"></div>
           <label class="cek"><input type="checkbox" data-kolom="dicocokkan" ${r.dicocokkan ? 'checked' : ''}>Cocok dengan kotak fisik</label>
           <button type="button" class="btn btn--ikon" data-hapus-rincian="${i}" aria-label="Hapus kotak asal ${i + 1}" ${b.rincian.length === 1 ? 'disabled' : ''}>${ikon('trash')}</button>
+          <p class="field__msg" data-msg-rincian role="alert"></p>
           <div class="rincian__usulan" data-usulan="${i}">${teksUsulanRincian(b, r)}</div>
         </div>`).join('')}
       </div>
@@ -132,7 +140,10 @@ function htmlBaris(b, nomor) {
 function renderSemua() {
   const ada = st.baris.length > 0;
   $('kartuKosong').classList.toggle('tersembunyi', ada);
-  $('kartuBayar').classList.toggle('tersembunyi', !ada);
+  if (ada) {
+    $('kartuStruk').classList.add('tersembunyi');
+    munculkan($('kartuBayar'));
+  }
   $('daftarBaris').innerHTML = st.baris.map((b, i) => htmlBaris(b, i + 1)).join('');
   perbaruiRingkas();
 }
@@ -156,6 +167,7 @@ function ubahRincian(ev) {
     baris.querySelector(`[data-usulan="${i}"]`).innerHTML = teksUsulanRincian(b, r);
     jadwalPratinjau();
   }
+  baris.querySelector('[data-msg-rincian]').replaceChildren();
   tampilPesan($('pesanSimpan'), 'ok', '');
   perbaruiRingkas();
 }
@@ -172,7 +184,9 @@ function klikDaftar(ev) {
   if (!st.baris.length) st.kunci = null;
   renderSemua();
   jadwalPratinjau();
-  if (tambah) document.getElementById(`r-${b.id}-${b.rincian.length - 1}-k`)?.focus();
+  // Tombol yang ditekan ikut digambar ulang; pindahkan fokus supaya keyboard tidak kembali ke awal halaman.
+  if (hapusBaris) $('f-produkId').focus();
+  else document.getElementById(`r-${b.id}-${b.rincian.length - 1}-k`)?.focus();
 }
 
 /* ---------- Pratinjau seluruh struk ---------- */
@@ -245,22 +259,58 @@ const perluResep = () => st.baris.some((b) => ref.wajibResep.includes(b.produk.g
 const perluPasien = () => st.baris.some((b) => ['psikotropika', 'narkotika'].includes(b.produk.golongan));
 const metode = () => document.querySelector('input[name="metode"]:checked').value;
 
+const jumlahRincian = (b) => b.rincian.reduce((n, r) => n + (bulatPositif(r.jumlah) ? r.jumlah : 0), 0);
+
+// Yang masih kurang sebelum bisa disimpan. kolom = isian di panel pembayaran, el = isian di baris struk.
+function syaratKurang() {
+  const kurang = [];
+  const isian = (b, i, kolom) => document.querySelector(`[data-baris="${b.id}"] [data-i="${i}"] [data-kolom="${kolom}"]`);
+  st.baris.forEach((b) => {
+    if (jumlahRincian(b) !== b.jumlah) kurang.push({ ringkas: 'Samakan total rincian dengan jumlah pesanan.', el: isian(b, 0, 'jumlah'), pesan: `Total rincian harus ${b.jumlah} ${label(b.produk, b.satuan)}` });
+    b.rincian.forEach((r, i) => {
+      if (!r.penanda) kurang.push({ ringkas: 'Pilih kotak asal.', el: isian(b, i, 'penanda'), pesan: 'Pilih kotak tempat obat diambil' });
+      else if (!r.dicocokkan) kurang.push({ ringkas: 'Centang “Cocok dengan kotak fisik”.', el: isian(b, i, 'dicocokkan'), pesan: 'Cocokkan dulu dengan kotak fisik. Bila asal belum jelas, jangan disimpan.' });
+    });
+  });
+  if (st.pratinjau && !st.pratinjau.siap && !kurang.length) kurang.push({ ringkas: 'Perbaiki rincian yang ditandai merah.', el: document.querySelector('.rincian__baris.is-galat [data-kolom="penanda"]') });
+  const r = bacaResep();
+  const isiResep = { nomor: 'nomor resep', tanggal: 'tanggal resep', dokter: 'nama dokter', pasien: 'nama pasien', alamat: 'alamat pasien' };
+  for (const [k, nama] of Object.entries(isiResep)) {
+    if (r && k in r && !r[k]) kurang.push({ ringkas: `Lengkapi data resep${perluPasien() ? ' dan pasien' : ''}.`, kolom: `resep.${k}`, pesan: `Isi ${nama}` });
+  }
+  const dibayar = angka($('b-dibayar').value);
+  if (metode() === 'tunai' && (dibayar === null || dibayar < total())) kurang.push({ ringkas: 'Isi uang yang diterima.', kolom: 'pembayaran.dibayar', pesan: 'Minimal sama dengan total' });
+  return kurang;
+}
+
+function tunjukkanSyarat(kurang) {
+  tandaiBayar(kurang.filter((x) => x.kolom));
+  const rincian = kurang.filter((x) => x.el);
+  document.querySelectorAll('[data-msg-rincian]').forEach((m) => { m.replaceChildren(); });
+  for (const { el, pesan } of rincian) {
+    const msg = el.closest('[data-i]').querySelector('[data-msg-rincian]');
+    if (pesan && !msg.innerHTML) msg.innerHTML = `${ikon('x')}<span>${esc(pesan)}</span>`; // satu pesan per baris, yang pertama
+  }
+  rincian[0]?.el.focus();
+}
+
 function perbaruiRingkas() {
-  if (!st.baris.length) return;
   st.baris.forEach((b) => {
     const el = document.querySelector(`[data-baris="${b.id}"] [data-total]`);
     if (!el) return;
-    const jml = b.rincian.reduce((n, r) => n + (bulatPositif(r.jumlah) ? r.jumlah : 0), 0);
+    const jml = jumlahRincian(b);
     const selisih = jml - b.jumlah;
     el.className = `total ${selisih === 0 ? 'is-ok' : 'is-galat'}`;
     el.innerHTML = `<span>Total rincian <b>${jml}</b> / <b>${b.jumlah}</b> ${esc(label(b.produk, b.satuan))}</span>
-      <span>${selisih === 0 ? `${ikon('check')}Sama dengan pesanan` : `${ikon('alert')}${selisih < 0 ? `Kurang ${-selisih}` : `Lebih ${selisih}`}`}</span>`;
+      <span>${selisih === 0 ? 'Sama dengan pesanan' : selisih < 0 ? `Kurang ${-selisih}` : `Lebih ${selisih}`}</span>`;
   });
 
   const t = total();
+  $('totalBayar').textContent = rupiah(t);
+  $('tombolBatal').classList.toggle('tersembunyi', !st.baris.length);
   $('ringkasStruk').innerHTML = `<tbody>${st.baris.map((b) => `<tr><td>${esc(b.produk.nama)}</td>
-      <td class="num">${b.jumlah} ${esc(label(b.produk, b.satuan))}</td><td class="num">${rupiah(b.usulan.subtotal)}</td></tr>`).join('')}</tbody>
-    <tfoot><tr class="struk__total"><td colspan="2">Total</td><td class="num">${rupiah(t)}</td></tr></tfoot>`;
+      <td class="num">${b.jumlah} ${esc(label(b.produk, b.satuan))}</td><td class="num">${rupiah(b.usulan.subtotal)}</td></tr>`).join('')
+    || '<tr><td class="muted">Belum ada produk.</td></tr>'}</tbody>`;
 
   const resep = perluResep();
   $('bagianResep').classList.toggle('tersembunyi', !resep);
@@ -268,22 +318,15 @@ function perbaruiRingkas() {
   $('resepUntuk').textContent = resep ? st.baris.filter((b) => ref.wajibResep.includes(b.produk.golongan)).map((b) => b.produk.nama).join(', ') : '';
   $('bagianTunai').classList.toggle('tersembunyi', metode() !== 'tunai');
   const dibayar = angka($('b-dibayar').value);
-  $('kembalian').innerHTML = metode() === 'tunai' && dibayar !== null
-    ? (dibayar >= t ? `Kembalian <b class="data">${rupiah(dibayar - t)}</b>` : `<span style="color:var(--color-destructive)">Kurang ${rupiah(t - dibayar)}</span>`) : '';
+  const kurangBayar = dibayar < t;
+  $('kembalian').classList.toggle('is-kurang', kurangBayar);
+  $('kembalian').innerHTML = st.baris.length && metode() === 'tunai' && dibayar !== null
+    ? (kurangBayar ? `Kurang ${rupiah(t - dibayar)}` : `Kembalian <b class="data">${rupiah(dibayar - t)}</b>`) : '';
 
-  const syarat = [];
-  const semuaCocok = st.baris.every((b) => b.rincian.every((r) => r.dicocokkan));
-  if (st.baris.some((b) => b.rincian.reduce((n, r) => n + (bulatPositif(r.jumlah) ? r.jumlah : 0), 0) !== b.jumlah)) syarat.push('Total rincian setiap baris harus sama dengan jumlah pesanan.');
-  if (st.pratinjau && !st.pratinjau.siap) syarat.push('Perbaiki rincian yang ditandai merah.');
-  if (!semuaCocok) syarat.push('Centang “Cocok dengan kotak fisik” di setiap rincian. Bila asal belum jelas, biarkan sebagai draf.');
-  if (metode() === 'tunai' && (dibayar === null || dibayar < t)) syarat.push('Isi uang yang diterima (minimal sama dengan total).');
-  const r = bacaResep();
-  const resepKurang = r && (!r.nomor || !r.dokter || !r.tanggal || (perluPasien() && (!r.pasien || !r.alamat)));
-  if (resepKurang) syarat.push(`Lengkapi data resep${perluPasien() ? ' dan pasien' : ''}.`);
-  const siap = Boolean(st.pratinjau?.siap) && semuaCocok && !st.menyimpan && !resepKurang
-    && !(metode() === 'tunai' && (dibayar === null || dibayar < t));
-  $('tombolSimpan').disabled = !siap;
-  $('syaratSimpan').innerHTML = siap ? '' : syarat.map((x) => `<li>${ikon('info')}<span>${esc(x)}</span></li>`).join('');
+  // Tombol tetap bisa ditekan walau belum lengkap: menekannya menunjukkan isian yang kurang.
+  $('tombolSimpan').disabled = !st.baris.length || st.menyimpan;
+  const syarat = st.baris.length ? [...new Set(syaratKurang().map((x) => x.ringkas))] : [];
+  $('syaratSimpan').innerHTML = syarat.map((x) => `<li><span>${esc(x)}</span></li>`).join('');
 }
 
 function bacaResep() {
@@ -295,12 +338,13 @@ function bacaResep() {
 
 function tandaiBayar(galat) {
   document.querySelectorAll('#kartuBayar [data-kolom]').forEach((el) => el.removeAttribute('aria-invalid'));
-  document.querySelectorAll('#kartuBayar [data-msg]').forEach((el) => { el.innerHTML = ''; });
+  document.querySelectorAll('#kartuBayar [data-msg]').forEach((el) => { el.replaceChildren(); });
   let pertama = null;
   for (const g of galat) {
     const el = document.querySelector(`#kartuBayar [data-kolom="${g.kolom}"]`);
     const msg = document.querySelector(`#kartuBayar [data-msg="${g.kolom}"]`);
     if (el) { el.setAttribute('aria-invalid', 'true'); pertama ??= el; }
+    if (el && msg) { msg.id = `msg-${g.kolom}`; el.setAttribute('aria-describedby', msg.id); }
     if (msg) msg.innerHTML = `${ikon('x')}<span>${esc(g.pesan)}</span>`;
   }
   pertama?.focus();
@@ -308,24 +352,36 @@ function tandaiBayar(galat) {
 
 /* ---------- Simpan ---------- */
 async function simpan() {
+  if (!st.baris.length || st.menyimpan) return;
+  if (!st.pratinjau || st.pratinjau.galatUmum) {
+    clearTimeout(pewaktu);
+    await muatPratinjau();
+    if (st.menyimpan) return; // tombol ditekan dua kali selagi rincian diperiksa
+  }
+  const kurang = syaratKurang();
+  if (kurang.length) { tunjukkanSyarat(kurang); return; }
+  if (!st.pratinjau?.siap) { tampilPesan($('pesanSimpan'), 'info', 'Rincian masih diperiksa. Tekan Simpan penjualan sekali lagi.'); return; }
   st.menyimpan = true;
   perbaruiRingkas();
-  $('tombolSimpan').innerHTML = `${ikon('receipt')}Menyimpan…`;
+  const isiTombol = $('tombolSimpan').innerHTML;
+  $('tombolSimpan').textContent = 'Menyimpan…';
   tampilPesan($('pesanSimpan'), 'ok', '');
   tandaiBayar([]);
   try {
     const t = await api('POST', '/api/penjualan', {
       kunciIdempoten: st.kunci,
       baris: st.baris.map((b) => ({ produkId: b.produk.id, jumlah: b.jumlah, satuan: b.satuan, rincian: b.rincian.map(({ penanda, jumlah, dicocokkan }) => ({ penanda, jumlah, dicocokkan })) })),
+      total: total(),
       resep: bacaResep(),
       pembayaran: { metode: metode(), dibayar: metode() === 'tunai' ? angka($('b-dibayar').value) : undefined },
     });
     await tampilStruk(t);
   } catch (e) {
     await tanganiGagal(e);
+    $('pesanSimpan').scrollIntoView({ block: 'nearest' });
   } finally {
     st.menyimpan = false;
-    $('tombolSimpan').innerHTML = `${ikon('receipt')}Simpan penjualan`;
+    $('tombolSimpan').innerHTML = isiTombol;
     perbaruiRingkas();
   }
 }
@@ -367,6 +423,7 @@ async function tampilStruk(t) {
   $('saldoSekarang').innerHTML = kotak.map(([k, p]) => htmlKotak(k, p, { ringkas: true })).join('');
   resetStruk();
   $('kartuKosong').classList.add('tersembunyi');
+  $('kartuBayar').classList.add('tersembunyi');
   munculkan($('kartuStruk'));
   $('judulStruk').focus();
 }
@@ -375,11 +432,25 @@ function resetStruk() {
   st.baris = [];
   st.kunci = null;
   st.pratinjau = null;
-  $('daftarBaris').innerHTML = '';
-  $('kartuBayar').classList.add('tersembunyi');
+  $('daftarBaris').replaceChildren();
   ['r-nomor', 'r-dokter', 'r-tanggal', 'r-pasien', 'r-alamat', 'b-dibayar'].forEach((id) => { $(id).value = ''; });
+  tandaiBayar([]);
   tampilPesan($('pesanSimpan'), 'ok', '');
+  perbaruiRingkas();
 }
+
+function strukBaru() {
+  $('kartuStruk').classList.add('tersembunyi');
+  munculkan($('kartuKosong'));
+  munculkan($('kartuBayar'));
+}
+
+// Pintasan kasir. Tombol fungsi dipilih karena tidak bentrok dengan mengetik angka.
+const PINTASAN = {
+  F2: () => { if (!st.baris.length) strukBaru(); $('f-produkId').focus(); },
+  F8: () => (metode() === 'tunai' ? $('b-dibayar') : document.querySelector('input[name="metode"]:checked')).focus(),
+  F9: () => simpan(),
+};
 
 /* ---------- Pasang ---------- */
 $('formTambah').addEventListener('submit', tambahBaris);
@@ -387,24 +458,33 @@ $('f-produkId').addEventListener('change', perbaruiSatuan);
 $('daftarBaris').addEventListener('input', ubahRincian);
 $('daftarBaris').addEventListener('change', ubahRincian);
 $('daftarBaris').addEventListener('click', klikDaftar);
-$('kartuBayar').addEventListener('input', (ev) => { ev.target.removeAttribute?.('aria-invalid'); perbaruiRingkas(); });
+$('kartuBayar').addEventListener('input', (ev) => {
+  ev.target.removeAttribute('aria-invalid');
+  const msg = ev.target.closest('.field')?.querySelector('[data-msg]');
+  if (msg) msg.replaceChildren();
+  perbaruiRingkas();
+});
+$('b-dibayar').addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !ev.isComposing) simpan(); });
+document.addEventListener('keydown', (ev) => {
+  if (!PINTASAN[ev.key] || ev.repeat) return;
+  ev.preventDefault();
+  if (!document.querySelector('dialog[open]')) PINTASAN[ev.key]();
+});
 document.querySelectorAll('input[name="metode"]').forEach((r) => r.addEventListener('change', perbaruiRingkas));
 $('tombolSimpan').onclick = simpan;
-$('tombolBatal').onclick = () => {
-  if (st.baris.length && !confirm('Batalkan seluruh struk ini? Saldo tidak berubah dan tidak ada struk tersimpan.')) return;
+$('tombolBatal').onclick = async () => {
+  if (st.baris.length && !await konfirmasi({ judul: 'Batalkan seluruh struk ini?', isi: 'Saldo tidak berubah dan tidak ada struk tersimpan.', aksi: 'Batalkan struk' })) return;
   resetStruk();
   $('kartuKosong').classList.remove('tersembunyi');
   tampilPesan($('pesanTambah'), 'info', 'Struk dibatalkan. Saldo tidak berubah.');
 };
-$('tombolBaru').onclick = () => {
-  $('kartuStruk').classList.add('tersembunyi');
-  $('kartuKosong').classList.remove('tersembunyi');
-  $('f-jumlah').focus();
-};
+$('tombolBaru').onclick = PINTASAN.F2;
 
 (async () => {
   pasangIkon();
-  await pasangAppbar({ aktif: 'kasir', saatBerubah: async () => { resetStruk(); $('kartuKosong').classList.remove('tersembunyi'); await muatProduk(); } });
+  await pasangAppbar({ aktif: 'kasir', saatBerubah: async () => { resetStruk(); strukBaru(); await muatProduk(); } });
   ref = await api('GET', '/api/referensi');
   await muatProduk();
+  perbaruiRingkas();
+  $('f-produkId').focus();
 })();

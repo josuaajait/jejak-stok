@@ -1,6 +1,7 @@
 // Laporan dan kartu stok. Semua angka uang dalam rupiah bulat; kuantitas dalam satuan terkecil.
 import { GalatPengguna, ambilProduk, daftarProduk, muatKotak, ambilTanggalSimulasi, tanggalValid } from './repo.js';
 import { totalButir, layak } from './domain/stok.js';
+import { tanggalHariIni } from './gudang.js';
 
 const tambahHari = (ymd, n) => {
   const d = new Date(`${ymd}T00:00:00Z`);
@@ -9,8 +10,9 @@ const tambahHari = (ymd, n) => {
 };
 const selisihHari = (a, b) => Math.round((new Date(`${b}T00:00:00Z`) - new Date(`${a}T00:00:00Z`)) / 86400000);
 
-function periode(masukan, db) {
-  const hariIni = ambilTanggalSimulasi(db);
+// Transaksi dicap jam asli, juga di sandbox. Jadi periode bawaan memakai hari ini, bukan tanggal simulasi.
+function periode(masukan) {
+  const hariIni = tanggalHariIni();
   const dari = masukan?.dari || tambahHari(hariIni, -29);
   const sampai = masukan?.sampai || hariIni;
   if (!tanggalValid(dari) || !tanggalValid(sampai) || dari > sampai) {
@@ -21,7 +23,7 @@ function periode(masukan, db) {
 
 /* ---------- Penjualan, pemasukan, dan laba kotor ---------- */
 export function laporanPenjualan(db, masukan) {
-  const { dari, sampai } = periode(masukan, db);
+  const { dari, sampai } = periode(masukan);
   const DALAM = "status = 'selesai' AND date(disimpan_pada, 'localtime') BETWEEN ? AND ?";
   const hppPenjualan = `(SELECT COALESCE(SUM(r.hpp), 0) FROM rincian_penjualan r JOIN baris_penjualan b ON b.id = r.baris_id WHERE b.penjualan_id = p.id)`;
 
@@ -194,11 +196,50 @@ export function kartuStok(db, produkId, masukan = {}) {
   };
 }
 
+/* ---------- Telusur lot (penarikan obat) ---------- */
+// Nomor lot bisa sama di produk berbeda, jadi hasil dikelompokkan per produk.
+export function telusurLot(db, masukan) {
+  const lot = typeof masukan?.lot === 'string' ? masukan.lot.trim() : '';
+  if (!lot) throw new GalatPengguna(400, 'Isi nomor lot', [{ kolom: 'lot', pesan: 'Isi nomor lot' }]);
+  const tanggal = ambilTanggalSimulasi(db);
+  const produk = db.prepare('SELECT DISTINCT produk_id AS id FROM kotak WHERE lot = ? COLLATE NOCASE ORDER BY produk_id').all(lot).map(({ id }) => {
+    const p = ambilProduk(db, id);
+    const sumber = new Map(db.prepare(`
+      SELECT k.id, f.nomor AS faktur, ps.nama AS pemasok,
+        (SELECT group_concat(DISTINCT m.referensi) FROM mutasi_stok m WHERE m.kotak_id = k.id AND m.jenis IN ('retur_pemasok', 'pemusnahan')) AS dokumen
+      FROM kotak k LEFT JOIN faktur f ON f.id = k.faktur_id LEFT JOIN pemasok ps ON ps.id = f.pemasok_id
+      WHERE k.produk_id = ? AND k.lot = ? COLLATE NOCASE`).all(id, lot).map((s) => [s.id, s]));
+    const milikLot = muatKotak(db, id).filter((k) => sumber.has(k.id));
+    if (masukan.tolakBilaTerkunci && milikLot.some((k) => k.terkunci)) {
+      throw new GalatPengguna(409, 'Lot ini berada di lokasi yang sedang stok opname. Minta apoteker menelusurinya, agar hitungan tetap buta.');
+    }
+    const kotak = milikLot.map((k) => {
+      const { faktur, pemasok, dokumen } = sumber.get(k.id);
+      return { penanda: k.penanda, lot: k.lot, kedaluwarsa: k.kedaluwarsa, layak: layak(k, tanggal), rak: k.rak,
+        sisaButir: totalButir(k, p), diterimaPada: k.diterimaPada, faktur, pemasok, dokumen };
+    });
+    const struk = db.prepare(`
+      SELECT p.nomor, p.disimpan_pada, p.status, p.resep_json, SUM(r.butir) AS butir, group_concat(DISTINCT r.penanda_kotak) AS penanda
+      FROM rincian_penjualan r JOIN kotak k ON k.id = r.kotak_id JOIN baris_penjualan b ON b.id = r.baris_id JOIN penjualan p ON p.id = b.penjualan_id
+      WHERE k.produk_id = ? AND k.lot = ? COLLATE NOCASE GROUP BY p.id ORDER BY p.id DESC`).all(id, lot)
+      .map((s) => ({ nomor: s.nomor, waktu: s.disimpan_pada, status: s.status, butir: s.butir, penanda: s.penanda.split(','),
+        resep: s.resep_json ? JSON.parse(s.resep_json) : null }));
+    return {
+      produkId: p.id, nama: p.nama, satuan: p.satuan.butir, kotak, struk,
+      sisaButir: kotak.reduce((n, k) => n + k.sisaButir, 0),
+      // Struk yang diretur sudah kembali ke rak, jadi tidak lagi di tangan pembeli.
+      terjualButir: struk.filter((s) => s.status === 'selesai').reduce((n, s) => n + s.butir, 0),
+    };
+  });
+  const mirip = produk.length ? [] : db.prepare('SELECT DISTINCT lot FROM kotak WHERE instr(lower(lot), lower(?)) ORDER BY lot LIMIT 5').all(lot).map((r) => r.lot);
+  return { lot, produk, mirip };
+}
+
 /* ---------- Mutasi narkotika & psikotropika (bahan pelaporan SIPNAP) ---------- */
 export const GOLONGAN_DIAWASI = ['psikotropika', 'narkotika'];
 
 export function laporanMutasi(db, masukan) {
-  const bulan = masukan?.bulan || ambilTanggalSimulasi(db).slice(0, 7);
+  const bulan = masukan?.bulan || tanggalHariIni().slice(0, 7);
   if (!/^\d{4}-\d{2}$/.test(bulan)) throw new GalatPengguna(400, 'Bulan harus berformat YYYY-MM');
   const dari = `${bulan}-01`;
   const sampai = tambahHari(`${tambahHari(dari, 32).slice(0, 7)}-01`, -1);

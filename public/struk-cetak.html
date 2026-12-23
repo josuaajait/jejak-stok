@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Struk</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2324406B'/%3E%3Cpath d='M13 7h6v6h6v6h-6v6h-6v-6H7v-6h6z' fill='%23fff'/%3E%3C/svg%3E">
 <style id="ukuranKertas"></style>
 <style>
   :root { --lebar: 58mm; }
@@ -23,45 +24,14 @@
   .aksi button { font: inherit; padding: 8px 16px; cursor: pointer; }
   @media print {
     html, body { background: #fff; }
-    .struk { margin: 0; padding: 0 2mm; }
+    .struk { margin: 0; padding: 2mm; }
     .aksi { display: none; }
   }
 </style>
 </head>
 <body>
-<div class="aksi"><button type="button" onclick="window.print()">Cetak</button> <button type="button" onclick="window.close()">Tutup</button></div>
+<div class="aksi"><button type="button" id="cetak">Cetak</button> <button type="button" id="tutup">Tutup</button></div>
 <div class="struk" id="struk">Memuat…</div>
-<script type="module">
-import { api, esc, rupiah, formatWaktu } from './umum.js';
-
-const q = new URLSearchParams(location.search);
-const [profil, t] = await Promise.all([api('GET', '/api/profil'), api('GET', `/api/penjualan/${encodeURIComponent(q.get('nomor'))}`)]);
-document.getElementById('ukuranKertas').textContent = `:root { --lebar: ${profil.lebarStruk}mm; } @page { size: ${profil.lebarStruk}mm auto; margin: 0; }`;
-const metode = { tunai: 'Tunai', nontunai: 'Non-tunai' }[t.metodeBayar] ?? t.metodeBayar;
-document.title = `Struk ${t.nomor}`;
-document.getElementById('struk').innerHTML = `
-  <div class="tengah">
-    <div class="nama">${esc(profil.nama || 'Apotek')}</div>
-    ${profil.alamat ? `<div>${esc(profil.alamat)}</div>` : ''}
-    ${profil.telepon ? `<div>Telp ${esc(profil.telepon)}</div>` : ''}
-    ${profil.nomorSia ? `<div class="kecil">SIA ${esc(profil.nomorSia)}</div>` : ''}
-  </div>
-  <div class="garis"></div>
-  <div class="baris"><span>${esc(t.nomor)}</span><span>${esc(formatWaktu(t.disimpanPada))}</span></div>
-  ${t.dicatatOleh ? `<div>Kasir: ${esc(t.dicatatOleh)}</div>` : ''}
-  ${t.status === 'diretur' ? '<div class="diretur">DIRETUR / BATAL</div>' : ''}
-  <div class="garis"></div>
-  ${t.struk.map((b) => `<div class="item"><div>${esc(b.produk)}</div>
-    <div class="baris"><span>${b.jumlah} ${esc(b.satuanLabel)} x ${rupiah(b.hargaSatuan)}</span><span>${rupiah(b.subtotal)}</span></div></div>`).join('')}
-  <div class="garis"></div>
-  <div class="baris total"><span>TOTAL</span><span>${rupiah(t.total)}</span></div>
-  <div class="baris"><span>${esc(metode)}</span><span>${rupiah(t.dibayar)}</span></div>
-  ${t.kembalian ? `<div class="baris"><span>Kembali</span><span>${rupiah(t.kembalian)}</span></div>` : ''}
-  ${t.resep ? `<div class="garis"></div><div class="kecil">Resep ${esc(t.resep.nomor)} · ${esc(t.resep.dokter)}</div>` : ''}
-  <div class="garis"></div>
-  ${profil.apoteker ? `<div class="kecil tengah">Apoteker: ${esc(profil.apoteker)}${profil.nomorSipa ? ` (SIPA ${esc(profil.nomorSipa)})` : ''}</div>` : ''}
-  ${profil.catatanStruk ? `<div class="tengah">${esc(profil.catatanStruk)}</div>` : ''}`;
-if (q.get('cetak') === '1') setTimeout(() => window.print(), 300);
-</script>
+<script type="module" src="/struk-cetak.js"></script>
 </body>
 </html>

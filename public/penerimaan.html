@@ -5,9 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>JejakStok · Penerimaan</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2324406B'/%3E%3Cpath d='M13 7h6v6h6v6h-6v6h-6v-6H7v-6h6z' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Fira+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" media="print">
+<script src="/tema.js"></script>
 <link rel="stylesheet" href="/tokens.css">
 <link rel="stylesheet" href="/ui.css">
 </head>
@@ -39,28 +41,31 @@
           <div class="field"><label class="field__label" for="p-alamat">Alamat</label><input class="control" id="p-alamat"></div>
           <div class="field"><label class="field__label" for="p-telepon">Telepon</label><input class="control" id="p-telepon" inputmode="tel"></div>
         </div>
-        <div class="aksi" style="margin-top: var(--space-md)"><button type="button" class="btn btn--outline" id="tambahPemasok">Simpan pemasok</button></div>
+        <div class="aksi aksi--jarak"><button type="button" class="btn btn--outline" id="tambahPemasok">Simpan pemasok</button></div>
         <div class="alert" id="pesanPemasok" role="status" aria-live="polite"></div>
       </details>
 
       <h2 class="subjudul">Barang</h2>
       <div class="rincian" id="barisFaktur"></div>
       <button type="button" class="btn btn--tipis" id="tambahBaris"><span data-ikon="plus"></span>Tambah baris barang</button>
-      <div class="total" id="totalFaktur"></div>
-      <div class="alert" id="galatFaktur"></div>
-      <div class="aksi"><button type="submit" class="btn btn--primary" id="tombolSimpan"><span data-ikon="archive"></span>Simpan penerimaan</button></div>
+      <div class="alert" id="galatFaktur" role="alert"></div>
+      <div class="kaki-form">
+        <div class="total" id="totalFaktur"></div>
+        <button type="submit" class="btn btn--primary" id="tombolSimpan">Simpan penerimaan</button>
+      </div>
     </form>
   </section>
 
   <section class="card tersembunyi" id="kartuHasil" aria-labelledby="judulHasil">
+    <div class="sukses" id="suksesFaktur"></div>
     <div class="card__header">
       <h2 class="card__title" id="judulHasil" tabindex="-1">Tulis penanda ini di kotak fisik</h2>
       <p class="card__desc" id="descHasil"></p>
     </div>
     <div class="card__body">
       <div class="label-grid" id="labelKotak"></div>
-      <div class="aksi" style="margin-top: var(--space-xl)">
-        <button type="button" class="btn btn--outline" onclick="window.print()"><span data-ikon="receipt"></span>Cetak label</button>
+      <div class="aksi aksi--jarak">
+        <button type="button" class="btn btn--primary" id="cetakLabel">Cetak label</button>
       </div>
     </div>
   </section>
@@ -74,7 +79,7 @@
       <form class="filter" id="formSpDefekta" novalidate>
         <div class="field"><label class="field__label" for="sp-pemasok">Pemasok</label><select class="control" id="sp-pemasok"></select></div>
         <div class="field"><label class="field__label" for="sp-tanggal">Tanggal</label><input class="control data" type="date" id="sp-tanggal"></div>
-        <button type="submit" class="btn btn--primary"><span data-ikon="plus"></span>Buat SP dari defekta</button>
+        <button type="submit" class="btn btn--primary">Buat SP dari defekta</button>
         <a class="tautan" href="/laporan.html#persediaan">Lihat daftar defekta</a>
       </form>
       <div class="alert" id="pesanSp" role="status" aria-live="polite"></div>

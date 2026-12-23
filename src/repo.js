@@ -108,6 +108,12 @@ export function ubahProduk(db, id, masukan) {
     { bisaEcer: p.bisaEcer, namaTengah: p.satuan.strip, namaKecil: p.satuan.butir });
   galat.push(...harga.galat);
   if (galat.length) throw new GalatPengguna(400, 'Perubahan produk belum benar', galat);
+  // Laporan mutasi memilih produk dari golongannya saat ini, dan golongan ini wajib di lemari khusus.
+  if (golongan !== p.golongan && [golongan, p.golongan].some((g) => GOLONGAN_LEMARI_KHUSUS.includes(g))
+    && db.prepare('SELECT 1 FROM kotak WHERE produk_id = ?').get(id)) {
+    const pesan = `Golongan ${p.nama} tidak bisa diubah karena sudah punya riwayat stok. Daftarkan produk baru dengan golongan yang benar.`;
+    throw new GalatPengguna(409, pesan, [{ kolom: 'golongan', pesan }]);
+  }
   db.prepare('UPDATE produk SET golongan = ?, stok_minimum = ?, harga_jual_strip = ?, harga_jual_butir = ? WHERE id = ?')
     .run(golongan, stokMinimum, harga.strip, harga.butir, id);
   return { sebelum: p, sesudah: ambilProduk(db, id) };

@@ -5,25 +5,28 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>JejakStok · Kasir</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2324406B'/%3E%3Cpath d='M13 7h6v6h6v6h-6v6h-6v-6H7v-6h6z' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Fira+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" media="print">
+<script src="/tema.js"></script>
 <link rel="stylesheet" href="/tokens.css">
 <link rel="stylesheet" href="/ui.css">
 </head>
 <body>
 <header class="appbar" id="appbar"></header>
 
-<main class="layout layout--kasir">
-  <section class="card" aria-labelledby="judulTambah">
-    <div class="card__header">
-      <h1 class="card__title" id="judulTambah">Tambah ke struk</h1>
-      <p class="card__desc">Ambil obat dari rak dulu, lalu catat tiap produk. Saldo baru berubah saat <b>Simpan penjualan</b>.</p>
-    </div>
-    <div class="card__body">
-      <form class="form" id="formTambah" novalidate>
+<main class="layout layout--pos">
+  <h1 class="sr-only">Kasir</h1>
+  <div class="stack">
+    <section class="card" aria-labelledby="judulTambah">
+      <div class="card__header">
+        <h2 class="card__title" id="judulTambah">Tambah produk</h2>
+        <p class="card__desc">Ambil obat dari rak, lalu catat di sini. Stok baru berkurang setelah <b>Simpan penjualan</b>.</p>
+      </div>
+      <form class="form-tambah" id="formTambah" novalidate>
         <div class="field">
-          <label class="field__label" for="f-produkId">Produk</label>
+          <label class="field__label" for="f-produkId">Produk <kbd>F2</kbd></label>
           <select class="control" id="f-produkId" aria-describedby="f-harga"></select>
           <p class="field__desc" id="f-harga"></p>
         </div>
@@ -35,83 +38,88 @@
         <fieldset class="segmen" aria-describedby="f-satuan-desc">
           <legend class="field__label">Satuan</legend>
           <div class="segmen__pilihan">
-            <label><input type="radio" name="satuan" value="strip" checked><span data-ikon="layers"></span><span id="labelStrip">Strip</span></label>
-            <label><input type="radio" name="satuan" value="butir"><span data-ikon="pill"></span><span id="labelButir">Butir</span></label>
+            <label><input type="radio" name="satuan" value="strip" checked><span id="labelStrip">Strip</span></label>
+            <label><input type="radio" name="satuan" value="butir"><span id="labelButir">Butir</span></label>
           </div>
           <p class="field__desc" id="f-satuan-desc"></p>
         </fieldset>
-        <button type="submit" class="btn btn--primary" id="tombolTambah"><span data-ikon="plus"></span>Tambah &amp; lihat usulan FEFO</button>
+        <button type="submit" class="btn btn--primary" id="tombolTambah"><span data-ikon="plus"></span>Tambah</button>
         <div class="alert" id="pesanTambah" role="status" aria-live="polite"></div>
       </form>
-    </div>
-  </section>
+    </section>
 
-  <div class="stack">
     <section class="card" id="kartuKosong">
-      <div class="empty">Struk masih kosong. Tambahkan produk yang sudah diambil dari rak.</div>
+      <div class="kosong-besar">
+        <span data-ilustrasi="struk"></span>
+        <b>Struk masih kosong</b>
+        <p>Pilih produk dan jumlahnya di atas. Aplikasi menunjukkan kotak mana yang harus diambil lebih dulu.</p>
+      </div>
     </section>
 
     <div class="stack" id="daftarBaris"></div>
 
-    <section class="card tersembunyi" id="kartuBayar" aria-labelledby="judulBayar">
-      <div class="card__header">
-        <h2 class="card__title" id="judulBayar">Pembayaran</h2>
-      </div>
-      <div class="card__body form">
-        <table class="struk__baris ringkas-struk" id="ringkasStruk"></table>
-
-        <fieldset class="resep tersembunyi" id="bagianResep">
-          <legend class="field__label">Resep dokter <span class="badge badge--keras" id="resepUntuk"></span></legend>
-          <div class="form-baris">
-            <div class="field"><label class="field__label" for="r-nomor">Nomor resep</label><input class="control" id="r-nomor" data-kolom="resep.nomor"><p class="field__msg" data-msg="resep.nomor"></p></div>
-            <div class="field"><label class="field__label" for="r-tanggal">Tanggal resep</label><input class="control data" type="date" id="r-tanggal" data-kolom="resep.tanggal"><p class="field__msg" data-msg="resep.tanggal"></p></div>
-          </div>
-          <div class="field"><label class="field__label" for="r-dokter">Dokter penulis</label><input class="control" id="r-dokter" data-kolom="resep.dokter"><p class="field__msg" data-msg="resep.dokter"></p></div>
-          <div class="form-baris tersembunyi" id="bagianPasien">
-            <div class="field"><label class="field__label" for="r-pasien">Nama pasien</label><input class="control" id="r-pasien" data-kolom="resep.pasien" autocomplete="off"><p class="field__msg" data-msg="resep.pasien"></p></div>
-            <div class="field"><label class="field__label" for="r-alamat">Alamat pasien</label><input class="control" id="r-alamat" data-kolom="resep.alamat" autocomplete="off"><p class="field__msg" data-msg="resep.alamat"></p></div>
-          </div>
-        </fieldset>
-
-        <fieldset class="segmen">
-          <legend class="field__label">Metode bayar</legend>
-          <div class="segmen__pilihan">
-            <label><input type="radio" name="metode" value="tunai" checked>Tunai</label>
-            <label><input type="radio" name="metode" value="nontunai">Non-tunai</label>
-          </div>
-        </fieldset>
-        <div class="field" id="bagianTunai">
-          <label class="field__label" for="b-dibayar">Uang diterima (Rp)</label>
-          <input class="control data" id="b-dibayar" data-kolom="pembayaran.dibayar" type="number" min="0" step="100" inputmode="numeric">
-          <p class="field__desc" id="kembalian"></p>
-          <p class="field__msg" data-msg="pembayaran.dibayar"></p>
-        </div>
-
-        <ul class="daftar-kecil" id="syaratSimpan" aria-live="polite"></ul>
-        <div class="aksi">
-          <button type="button" class="btn btn--primary" id="tombolSimpan" disabled><span data-ikon="receipt"></span>Simpan penjualan</button>
-          <button type="button" class="btn btn--outline" id="tombolBatal">Batalkan semua</button>
-        </div>
-        <div class="alert" id="pesanSimpan" role="status" aria-live="polite"></div>
-      </div>
-    </section>
-
     <section class="card tersembunyi" id="kartuStruk" aria-labelledby="judulStruk">
-      <div class="card__header">
-        <h2 class="card__title" id="judulStruk" tabindex="-1">Penjualan tersimpan</h2>
-      </div>
-      <div class="card__body">
-        <div id="isiStruk"></div>
-        <h3 class="subjudul">Isi kotak sekarang</h3>
-        <div class="saldo-grid" id="saldoSekarang"></div>
-        <div class="aksi" style="margin-top: var(--space-xl)">
-          <button type="button" class="btn btn--primary" id="tombolBaru"><span data-ikon="plus"></span>Struk baru</button>
-          <button type="button" class="btn btn--outline" id="tombolCetak"><span data-ikon="receipt"></span>Cetak struk</button>
-          <a class="btn btn--outline" id="tautanRiwayat" href="/riwayat.html"><span data-ikon="history"></span>Buka di riwayat</a>
+      <div class="sukses">
+        <span data-ilustrasi="sukses"></span>
+        <div>
+          <h2 class="card__title" id="judulStruk" tabindex="-1">Penjualan tersimpan</h2>
+          <p class="card__desc">Stok sudah berkurang sesuai kotak asal.</p>
         </div>
       </div>
+      <div class="aksi" style="margin-bottom: var(--space-2xl)">
+        <button type="button" class="btn btn--primary" id="tombolBaru">Struk baru</button>
+        <button type="button" class="btn btn--outline" id="tombolCetak">Cetak struk</button>
+        <a class="btn btn--outline" id="tautanRiwayat" href="/riwayat.html">Buka di riwayat</a>
+      </div>
+      <div id="isiStruk"></div>
+      <h3 class="subjudul">Isi kotak sekarang</h3>
+      <div class="saldo-grid" id="saldoSekarang"></div>
     </section>
   </div>
+
+  <section class="card bayar" id="kartuBayar" aria-labelledby="judulBayar">
+    <div class="bayar__isi form">
+      <div class="bayar__kepala">
+        <h2 class="card__title" id="judulBayar">Pembayaran</h2>
+        <button type="button" class="btn btn--tipis" id="tombolBatal">Batalkan semua</button>
+      </div>
+      <table class="struk__baris ringkas-struk" id="ringkasStruk"></table>
+
+      <fieldset class="resep tersembunyi" id="bagianResep">
+        <legend class="field__label">Resep dokter <span class="badge badge--tidak-layak" id="resepUntuk"></span></legend>
+        <div class="form-baris">
+          <div class="field"><label class="field__label" for="r-nomor">Nomor resep</label><input class="control" id="r-nomor" data-kolom="resep.nomor"><p class="field__msg" data-msg="resep.nomor"></p></div>
+          <div class="field"><label class="field__label" for="r-tanggal">Tanggal resep</label><input class="control data" type="date" id="r-tanggal" data-kolom="resep.tanggal"><p class="field__msg" data-msg="resep.tanggal"></p></div>
+        </div>
+        <div class="field"><label class="field__label" for="r-dokter">Dokter penulis</label><input class="control" id="r-dokter" data-kolom="resep.dokter"><p class="field__msg" data-msg="resep.dokter"></p></div>
+        <div class="form-baris tersembunyi" id="bagianPasien">
+          <div class="field"><label class="field__label" for="r-pasien">Nama pasien</label><input class="control" id="r-pasien" data-kolom="resep.pasien" autocomplete="off"><p class="field__msg" data-msg="resep.pasien"></p></div>
+          <div class="field"><label class="field__label" for="r-alamat">Alamat pasien</label><input class="control" id="r-alamat" data-kolom="resep.alamat" autocomplete="off"><p class="field__msg" data-msg="resep.alamat"></p></div>
+        </div>
+      </fieldset>
+
+      <fieldset class="segmen">
+        <legend class="field__label">Metode bayar</legend>
+        <div class="segmen__pilihan">
+          <label><input type="radio" name="metode" value="tunai" checked>Tunai</label>
+          <label><input type="radio" name="metode" value="nontunai">Non-tunai</label>
+        </div>
+      </fieldset>
+      <div class="field" id="bagianTunai">
+        <label class="field__label" for="b-dibayar">Uang diterima (Rp) <kbd>F8</kbd></label>
+        <input class="control data" id="b-dibayar" data-kolom="pembayaran.dibayar" type="number" min="0" step="100" inputmode="numeric">
+        <p class="field__msg" data-msg="pembayaran.dibayar"></p>
+        <p class="kembalian" id="kembalian" aria-live="polite"></p>
+      </div>
+
+      <ul class="daftar-kecil syarat" id="syaratSimpan" aria-label="Yang perlu dilengkapi"></ul>
+      <div class="alert" id="pesanSimpan" role="status" aria-live="polite"></div>
+    </div>
+    <div class="bayar__kaki">
+      <div class="bayar__total"><span>Total</span><output id="totalBayar">Rp0</output></div>
+      <button type="button" class="btn btn--primary btn--besar" id="tombolSimpan" disabled>Simpan penjualan <kbd>F9</kbd></button>
+    </div>
+  </section>
 </main>
 <script type="module" src="/kasir.js"></script>
 </body>

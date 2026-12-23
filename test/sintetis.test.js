@@ -77,6 +77,14 @@ test('deterministik: muat ulang menghasilkan lot dan struk yang sama', async () 
   assert.deepEqual(potret(), pertama);
 });
 
+test('laporan bawaan memuat transaksi sandbox walau tanggal simulasi jauh dari hari ini', async () => {
+  await api('PUT', '/api/pengaturan', { tanggalSimulasi: '2025-01-15' });
+  const jual = (await api('GET', '/api/laporan/penjualan')).isi;
+  assert.equal(jual.ringkasan.transaksi, hasil.struk);
+  const mutasi = (await api('GET', '/api/laporan/mutasi')).isi;
+  assert.ok(mutasi.produk.some((p) => p.masuk > 0));
+});
+
 test('tidak bisa dimuat di data asli', async () => {
   await api('PUT', '/api/mode', { mode: 'utama' });
   const r = await api('POST', '/api/skenario/SINTETIS');

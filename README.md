@@ -19,11 +19,12 @@ Apotek membeli obat per kotak, tetapi menjualnya per strip atau butir. JejakStok
 
 **Pengendalian stok**
 - Kartu stok per produk dengan saldo berjalan.
+- Telusur lot untuk penarikan obat: sisa stok, lokasi, pemasok, dan struk yang memuat lot itu.
 - Stok opname per lokasi dengan lembar hitung buta dan persetujuan apoteker.
 - Pindah lokasi, retur ke pemasok, dan berita acara pemusnahan.
 - Surat pesanan (reguler, OOT, psikotropika, narkotika) dari daftar defekta atau dibuat manual.
 
-**Laporan** (semua bisa diunduh CSV)
+**Laporan** (semua bisa diunduh sebagai CSV atau Excel; berkas dari sandbox berawalan `SANDBOX-`)
 - Penjualan, HPP, dan laba kotor per hari, produk, petugas, dan metode bayar.
 - Kedaluwarsa (sudah lewat dan segera lewat), persediaan dan nilai stok, serta defekta.
 - Mutasi narkotika dan psikotropika bulanan sebagai bahan pelaporan.

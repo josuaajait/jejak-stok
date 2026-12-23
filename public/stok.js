@@ -1,5 +1,5 @@
 // Pengendalian stok: stok opname (hitungan buta + persetujuan), pindah lokasi, retur ke pemasok, pemusnahan.
-import { $, esc, ikon, pasangIkon, api, tampilPesan, pasangAppbar, formatWaktu, formatTanggal, rupiah, munculkan } from './umum.js';
+import { $, esc, ikon, pasangIkon, api, tampilPesan, konfirmasi, pasangAppbar, formatWaktu, formatTanggal, rupiah, tandaiTab } from './umum.js';
 
 let sesi;
 let lokasi = [];
@@ -12,7 +12,7 @@ const TAB = [
 ];
 const STATUS_OPNAME = {
   berjalan: ['Sedang dihitung', 'badge--disisihkan'], menunggu: ['Menunggu persetujuan', 'badge--prioritas'],
-  disetujui: ['Disetujui', 'badge--bebas'], dibatalkan: ['Dibatalkan', ''],
+  disetujui: ['Disetujui', 'badge--ok'], dibatalkan: ['Dibatalkan', ''],
 };
 const badgeOpname = (s) => `<span class="badge ${STATUS_OPNAME[s][1]}">${STATUS_OPNAME[s][0]}</span>`;
 const tabel = (kepala, isi, kosong) => `<thead><tr>${kepala.map(([j, num]) => `<th scope="col"${num ? ' class="num"' : ''}>${j}</th>`).join('')}</tr></thead>
@@ -20,7 +20,7 @@ const tabel = (kepala, isi, kosong) => `<thead><tr>${kepala.map(([j, num]) => `<
 
 function tandai(wadah, galat) {
   wadah.querySelectorAll('[aria-invalid]').forEach((el) => el.removeAttribute('aria-invalid'));
-  wadah.querySelectorAll('[data-msg]').forEach((el) => { el.innerHTML = ''; });
+  wadah.querySelectorAll('[data-msg]').forEach((el) => { el.replaceChildren(); });
   let pertama = null;
   for (const g of galat) {
     const el = wadah.querySelector(`[data-kolom="${g.kolom}"]`);
@@ -43,25 +43,29 @@ async function muatOpname() {
       <td data-label="Dimulai"><span class="sub">${esc(formatWaktu(o.dimulaiPada))} · ${esc(o.dimulaiOleh ?? '—')}</span></td></tr>`).join(''),
     'Belum ada stok opname.');
   const aktif = Number(location.hash.match(/opname-(\d+)/)?.[1]) || daftar.find((o) => ['berjalan', 'menunggu'].includes(o.status))?.id;
-  if (aktif) await tampilOpname(aktif); else $('detailOpname').innerHTML = '';
+  if (aktif) await tampilOpname(aktif); else $('detailOpname').replaceChildren();
 }
 
 async function tampilOpname(id) {
   const o = await api('GET', `/api/opname/${id}`);
   history.replaceState(null, '', `#opname-${id}`);
-  const kepala = `<div class="card__header" style="padding-left:0;padding-right:0"><h2 class="card__title">${esc(o.nomor)} · lokasi ${esc(o.lokasi)} ${badgeOpname(o.status)}</h2>
+  const kepala = `<div class="card__header"><h2 class="card__title" id="judulDetailOpname" tabindex="-1">${esc(o.nomor)} · lokasi <span class="nowrap">${esc(o.lokasi)}</span> ${badgeOpname(o.status)}</h2>
     <p class="card__desc">Dimulai ${esc(formatWaktu(o.dimulaiPada))} oleh ${esc(o.dimulaiOleh ?? '—')}${o.dihitungOleh ? ` · dihitung ${esc(o.dihitungOleh)}` : ''}${o.disetujuiOleh ? ` · ${o.status === 'disetujui' ? 'disetujui' : 'ditutup'} ${esc(o.disetujuiOleh)}` : ''}</p></div>`;
   let isi = '';
   if (o.status === 'berjalan') {
     isi = `<form class="form" id="formHitung" novalidate>
-      <p class="langkah-info">${ikon('info')}<span>Hitung isi fisik setiap kotak. Angka di sistem sengaja tidak ditampilkan agar hitungan tidak terpengaruh.</span></p>
+      <p class="langkah-info"><span>Hitung isi fisik setiap kotak. Angka di sistem sengaja tidak ditampilkan agar hitungan tidak terpengaruh.</span></p>
       <div class="saldo-grid opname-grid">${o.baris.map((b) => `<div class="kotak" data-kotak="${b.kotakId}">
         <div class="kotak__kepala"><div class="kotak__identitas"><span class="kotak__id">${esc(b.penanda)}</span>
-          <span class="kotak__lot">${esc(b.produk)}<br><span class="data">${esc(b.lot)} · exp ${esc(b.kedaluwarsa)}</span></span></div></div>
+          <span class="kotak__lot">${esc(b.produk)}<br><span class="data">${esc(b.lot)} · exp ${esc(formatTanggal(b.kedaluwarsa))}</span></span></div></div>
         <div class="field"><label class="field__label" for="h-${b.kotakId}">${esc(b.satuan.strip)} utuh (0–${b.stripPerKotak})</label>
           <input class="control data" id="h-${b.kotakId}" data-kolom="kotak.${b.kotakId}.stripUtuh" data-utuh type="number" min="0" max="${b.stripPerKotak}" step="1" inputmode="numeric" value="${b.fisik?.stripUtuh ?? ''}"></div>
         ${b.stripTerbuka.map((p) => `<div class="field"><label class="field__label" for="h-${b.kotakId}-${esc(p)}">Sisa ${esc(b.satuan.butir)} di ${esc(p)}</label>
           <input class="control data" id="h-${b.kotakId}-${esc(p)}" data-kolom="kotak.${b.kotakId}.${esc(p)}" data-strip="${esc(p)}" type="number" min="0" max="${b.butirPerStrip}" step="1" inputmode="numeric" value="${b.fisik?.strip?.[p] ?? ''}"></div>`).join('')}
+        ${b.butirPerStrip > 1 ? `<div class="field"><label class="field__label" for="h-${b.kotakId}-lain">Sisa ${esc(b.satuan.butir)} di ${esc(b.satuan.strip)} lain</label>
+          <input class="control data" id="h-${b.kotakId}-lain" data-kolom="kotak.${b.kotakId}.butirLain" data-lain type="number" min="0" step="1" inputmode="numeric" aria-describedby="h-${b.kotakId}-lain-desc" value="${b.fisik?.butirLain || ''}">
+          <p class="field__desc" id="h-${b.kotakId}-lain-desc">Untuk ${esc(b.satuan.strip)} terbuka yang belum punya kolom di atas. Kosongkan bila tidak ada.</p>
+          <p class="field__msg" data-msg="kotak.${b.kotakId}.butirLain"></p></div>` : ''}
       </div>`).join('')}</div>
       <div class="alert" id="galatHitung"></div>
       <div class="aksi">
@@ -83,14 +87,14 @@ async function tampilOpname(id) {
           <td data-label="Alasan">${!b.selisih ? '<span class="muted">Cocok</span>' : menunggu
     ? `<input class="control" data-kolom="alasan.${b.kotakId}" data-alasan="${b.kotakId}" placeholder="mis. rusak, hilang, salah hitung"><p class="field__msg" data-msg="alasan.${b.kotakId}"></p>`
     : esc(b.alasan ?? '')}</td></tr>`).join(''), '')}</table></div>
-      <p class="total">${ikon('info')}<span>Total selisih <b>${rupiah(o.baris.reduce((n, b) => n + (b.nilai ?? 0), 0))}</b> (nilai HPP)</span></p>
+      <p class="total"><span>Total selisih <b>${rupiah(o.baris.reduce((n, b) => n + (b.nilai ?? 0), 0))}</b> (nilai HPP)</span></p>
       ${menunggu ? `<div class="aksi">
         <button type="submit" class="btn btn--primary"><span data-ikon="check"></span>Setujui &amp; sesuaikan stok</button>
         <button type="button" class="btn btn--outline" id="kembalikanOpname">Kembalikan untuk hitung ulang</button>
         <button type="button" class="btn btn--outline btn--bahaya" id="batalOpname">Batalkan opname</button></div>` : ''}
       <div class="alert" id="galatSetujui"></div></form>`;
   }
-  $('detailOpname').innerHTML = `<div class="opname-detail animasi-muncul">${kepala}${isi}</div>`;
+  $('detailOpname').innerHTML = `<section class="card" aria-labelledby="judulDetailOpname">${kepala}${isi}</section>`;
   pasangIkon($('detailOpname'));
 
   $('formHitung')?.addEventListener('submit', async (ev) => {
@@ -100,6 +104,7 @@ async function tampilOpname(id) {
       kotakId: Number(el.dataset.kotak),
       stripUtuh: angka(el.querySelector('[data-utuh]').value),
       strip: Object.fromEntries([...el.querySelectorAll('[data-strip]')].map((i) => [i.dataset.strip, angka(i.value)])),
+      butirLain: angka(el.querySelector('[data-lain]')?.value ?? ''),
     }));
     try {
       await api('PUT', `/api/opname/${o.id}`, { baris, ajukan });
@@ -113,7 +118,7 @@ async function tampilOpname(id) {
   $('formSetujui')?.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const alasan = Object.fromEntries([...document.querySelectorAll('[data-alasan]')].map((i) => [i.dataset.alasan, i.value]));
-    if (!confirm('Setujui hasil opname? Saldo kotak disesuaikan dengan hitungan fisik.')) return;
+    if (!await konfirmasi({ judul: 'Setujui hasil opname?', isi: 'Saldo kotak disesuaikan dengan hitungan fisik.', aksi: 'Setujui' })) return;
     try {
       await api('POST', `/api/opname/${o.id}/setujui`, { alasan });
       tampilPesan($('pesanOpname'), 'ok', `${o.nomor} disetujui. Stok disesuaikan dan lokasi ${o.lokasi} dibuka kembali.`);
@@ -128,7 +133,7 @@ async function tampilOpname(id) {
     await muatOpname();
   });
   $('batalOpname')?.addEventListener('click', async () => {
-    if (!confirm('Batalkan opname ini? Hasil hitung diabaikan dan lokasi dibuka kembali tanpa perubahan stok.')) return;
+    if (!await konfirmasi({ judul: 'Batalkan opname ini?', isi: 'Hasil hitung diabaikan dan lokasi dibuka kembali tanpa perubahan stok.', aksi: 'Batalkan opname' })) return;
     await api('POST', `/api/opname/${o.id}/batal`, {});
     tampilPesan($('pesanOpname'), 'info', `${o.nomor} dibatalkan.`);
     await muatOpname();
@@ -136,6 +141,13 @@ async function tampilOpname(id) {
 }
 
 /* ======================= Pindah lokasi ======================= */
+// Daftar kotak panjang dan bergulir sendiri, jadi jumlah yang dicentang selalu ditulis di atasnya.
+function hitungTerpilih(tabelId, ketId) {
+  const n = document.querySelectorAll(`#${tabelId} input:checked`).length;
+  $(ketId).textContent = n ? `${n} kotak dipilih` : 'Centang kotak di bawah ini.';
+  $(ketId).classList.toggle('is-ada', n > 0);
+}
+
 let kotakSemua = [];
 async function muatKotakSemua() { kotakSemua = await api('GET', '/api/kotak'); }
 
@@ -152,8 +164,9 @@ function renderPindah() {
       <td data-label=""><label class="cek"><input type="checkbox" value="${esc(k.penanda)}" ${k.terkunci ? 'disabled' : ''}><span class="sr-only">Pilih ${esc(k.penanda)}</span></label></td>
       <td data-label="Kotak" class="data"><b>${esc(k.penanda)}</b>${k.terkunci ? '<span class="sub">sedang opname</span>' : ''}</td>
       <td data-label="Produk">${esc(k.produk)}${['psikotropika', 'narkotika'].includes(k.golongan) ? ` <span class="badge badge--${esc(k.golongan)}">${esc(k.golongan)}</span>` : ''}</td>
-      <td class="data" data-label="Lokasi">${esc(k.rak)}</td><td class="data nowrap" data-label="Kedaluwarsa">${esc(k.kedaluwarsa)}</td>
+      <td class="data" data-label="Lokasi">${esc(k.rak)}</td><td class="data nowrap" data-label="Kedaluwarsa">${esc(formatTanggal(k.kedaluwarsa))}</td>
       <td class="num" data-label="Isi">${k.butir === null ? '—' : `${k.butir} ${esc(k.satuan.butir)}`}</td></tr>`).join(''), 'Tidak ada kotak berisi di lokasi ini.');
+  hitungTerpilih('tabelPindah', 'terpilihPindah');
 }
 
 /* ======================= Retur pemasok & pemusnahan ======================= */
@@ -169,9 +182,10 @@ async function muatKeluar() {
       <td data-label=""><label class="cek"><input type="checkbox" value="${esc(k.penanda)}" ${k.terkunci ? 'disabled' : ''}><span class="sr-only">Pilih ${esc(k.penanda)}</span></label></td>
       <td data-label="Kotak" class="data"><b>${esc(k.penanda)}</b></td><td data-label="Produk">${esc(k.produk)}</td>
       <td class="data" data-label="Lokasi">${esc(k.rak)}</td>
-      <td data-label="Kedaluwarsa"><span class="data nowrap">${esc(k.kedaluwarsa)}</span>${k.layak ? '' : `<span class="badge badge--tidak-layak">${ikon('calendarX')}Lewat</span>`}</td>
+      <td data-label="Kedaluwarsa"><span class="data nowrap">${esc(formatTanggal(k.kedaluwarsa))}</span>${k.layak ? '' : `<span class="badge badge--tidak-layak">Lewat</span>`}</td>
       <td class="num" data-label="Isi">${k.butir === null ? '—' : `${k.butir} ${esc(k.satuan.butir)}`}</td><td class="num" data-label="Nilai">${k.nilai === null ? '—' : rupiah(k.nilai)}</td></tr>`).join(''),
     'Tidak ada kotak berisi.');
+  hitungTerpilih('tabelKeluar', 'terpilihKeluar');
   const dok = await api('GET', '/api/dokumen-keluar');
   $('daftarDokumen').innerHTML = tabel([['Nomor'], ['Jenis'], ['Tanggal'], ['Kotak'], ['Nilai', 1], ['Dibuat']],
     dok.map((d) => `<tr><td class="data" data-label="Nomor"><b>${esc(d.nomor)}</b></td>
@@ -183,11 +197,11 @@ async function muatKeluar() {
 
 function htmlDokumen(d) {
   const judul = d.jenis === 'pemusnahan' ? 'Berita acara pemusnahan obat' : 'Dokumen retur ke pemasok';
-  return `<div class="struk animasi-muncul" style="margin-top: var(--space-xl)">
+  return `<div class="struk struk--lebar">
     <div class="struk__kepala"><span class="struk__nomor">${esc(judul)} · ${esc(d.nomor)}</span><span class="muted">${esc(formatTanggal(d.tanggal))}</span></div>
     <p style="margin: var(--space-md) 0">${d.pemasok ? `Pemasok: ${esc(d.pemasok)} · ` : ''}Alasan: ${esc(d.alasan)}${d.metode ? ` · Cara: ${esc(d.metode)}` : ''}</p>
     <table class="struk__baris"><thead><tr><th>Kotak</th><th>Produk</th><th>Lot · ED</th><th class="num">Jumlah</th><th class="num">Nilai</th></tr></thead>
-      <tbody>${d.item.map((i) => `<tr><td>${esc(i.penanda)}</td><td>${esc(i.produk)}</td><td>${esc(i.lot)} · ${esc(i.kedaluwarsa)}</td>
+      <tbody>${d.item.map((i) => `<tr><td>${esc(i.penanda)}</td><td>${esc(i.produk)}</td><td>${esc(i.lot)} · ${esc(formatTanggal(i.kedaluwarsa))}</td>
         <td class="num">${i.butir} ${esc(i.satuan)}</td><td class="num">${rupiah(i.nilai)}</td></tr>`).join('')}</tbody>
       <tfoot><tr class="struk__total"><td colspan="4">Total nilai</td><td class="num">${rupiah(d.totalNilai)}</td></tr></tfoot></table>
     ${d.saksi.length ? `<p style="margin-top: var(--space-md)">Saksi: ${d.saksi.map(esc).join(', ')} · Dibuat oleh ${esc(d.dibuatOleh ?? '—')}</p>` : ''}
@@ -198,10 +212,12 @@ function htmlDokumen(d) {
 function pilihTab(id) {
   const tampil = TAB.filter((t) => boleh(t.izin));
   const tab = tampil.find((t) => t.id === id) ?? tampil[0];
-  document.querySelectorAll('#tab button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab.id)));
+  if (!tab) { $('tab').classList.add('tersembunyi'); tampilPesan($('pesanStok'), 'info', 'Peran Anda tidak punya izin mengelola stok. Isi rak bisa dilihat di halaman Rak.'); return; }
+  tandaiTab($('tab'), tab.id);
   TAB.forEach((t) => $(`panel-${t.id}`).classList.toggle('tersembunyi', t.id !== tab.id));
   if (!location.hash.startsWith(`#${tab.id}`)) history.replaceState(null, '', `#${tab.id}`);
-  tab.muat();
+  tampilPesan($('pesanStok'), 'galat', '');
+  tab.muat().catch((e) => tampilPesan($('pesanStok'), 'galat', e.status ? e.message : 'Tidak bisa dimuat. Periksa apakah aplikasi masih berjalan, lalu buka lagi tab ini.'));
 }
 
 (async () => {
@@ -224,9 +240,11 @@ function pilihTab(id) {
       await muatOpname();
     } catch (e) { tampilPesan($('pesanOpname'), 'galat', e.message); }
   });
-  $('daftarOpname').addEventListener('click', (ev) => { const tr = ev.target.closest('[data-opname]'); if (tr) { ev.preventDefault(); tampilOpname(Number(tr.dataset.opname)); } });
+  $('daftarOpname').addEventListener('click', (ev) => { const tr = ev.target.closest('[data-opname]'); if (tr) { ev.preventDefault(); tampilOpname(Number(tr.dataset.opname)).then(() => $('judulDetailOpname').focus()); } });
 
   $('p-asal').addEventListener('change', renderPindah);
+  $('tabelPindah').addEventListener('change', () => hitungTerpilih('tabelPindah', 'terpilihPindah'));
+  $('tabelKeluar').addEventListener('change', () => hitungTerpilih('tabelKeluar', 'terpilihKeluar'));
   $('formPindah').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const penanda = [...document.querySelectorAll('#tabelPindah input:checked')].map((i) => i.value);
@@ -250,7 +268,7 @@ function pilihTab(id) {
     const data = { jenis, penanda, tanggal: $('k-tanggal').value, alasan: $('k-alasan').value };
     if (jenis === 'retur_pemasok') data.pemasokId = angka($('k-pemasok').value);
     else Object.assign(data, { saksi: ['k-saksi1', 'k-saksi2', 'k-saksi3'].map((id) => $(id).value), metode: $('k-metode').value });
-    if (penanda.length && !confirm(`${jenis === 'pemusnahan' ? 'Musnahkan' : 'Retur'} seluruh isi ${penanda.length} kotak? Stok berkurang dan tidak bisa dibatalkan.`)) return;
+    if (penanda.length && !await konfirmasi({ judul: `${jenis === 'pemusnahan' ? 'Musnahkan' : 'Retur'} seluruh isi ${penanda.length} kotak?`, isi: 'Stok berkurang dan tidak bisa dibatalkan.', aksi: jenis === 'pemusnahan' ? 'Musnahkan' : 'Retur ke pemasok' })) return;
     try {
       const d = await api('POST', '/api/dokumen-keluar', data);
       tandai($('formKeluar'), []);

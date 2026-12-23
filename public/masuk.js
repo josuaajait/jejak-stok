@@ -40,6 +40,7 @@ $('form').addEventListener('submit', async (ev) => {
   $('tombol').disabled = true;
   try {
     await api('POST', setup ? '/api/setup' : '/api/masuk', data);
+    try { localStorage.removeItem('mode'); } catch { /* abaikan; lihat tema.js */ } // sesi baru selalu mulai di data asli
     location.href = tujuanKembali();
   } catch (e) {
     const perKolom = e.rincian.filter((g) => g.kolom);
