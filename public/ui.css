@@ -171,6 +171,10 @@ body:has(> #appbar) { padding-left: var(--lebar-sisi); }
 .control[aria-invalid="true"] { border-color: var(--color-destructive); box-shadow: 0 0 0 1px var(--color-destructive); }
 .form-baris { display: grid; gap: var(--space-xl) var(--space-lg); grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
 .filter { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-lg); }
+.filter__status { flex-basis: 100%; font-size: 15px; color: var(--color-success); }
+.filter__status:empty { position: absolute; } /* tetap ada supaya pembaca layar mengumumkan isinya */
+.filter__status span { display: inline-flex; align-items: center; gap: var(--space-md); animation: muncul var(--durasi) ease-out; }
+.filter__status .ikon { width: 18px; height: 18px; flex: none; }
 @media (max-width: 640px) { .filter > .field { flex: 1 1 140px; } }
 .filter > :is(.tautan, .field__desc) { display: flex; align-items: center; min-height: var(--tinggi-kontrol); }
 .cek { display: flex; align-items: center; gap: var(--space-md); min-height: var(--tinggi-kontrol); cursor: pointer; font-size: 15px; }

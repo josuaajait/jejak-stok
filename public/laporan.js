@@ -225,13 +225,30 @@ async function muat(id) {
   const panel = $(`panel-${id}`);
   panel.setAttribute('aria-busy', 'true');
   tampilPesan($('pesanLaporan'), 'galat', '');
+  panel.querySelector('.filter__status')?.replaceChildren();
   try {
     await TAB.find((t) => t.id === id).muat();
+    return true;
   } catch (e) {
     tampilPesan($('pesanLaporan'), 'galat', e.rincian?.[0]?.pesan ?? (e.status ? e.message : 'Laporan tidak bisa dimuat. Periksa apakah aplikasi masih berjalan, lalu tekan Tampilkan atau buka lagi tab ini.'));
+    return false;
   } finally {
     panel.removeAttribute('aria-busy');
   }
+}
+
+// Hasil yang sama membuat layar tidak berubah, jadi tombol Tampilkan selalu menjawab dengan jam dan jumlah data.
+function pasangTampilkan(formId, id, jumlah) {
+  const status = document.createElement('p');
+  status.className = 'filter__status';
+  status.setAttribute('role', 'status');
+  $(formId).append(status);
+  $(formId).addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    if (!await muat(id)) return;
+    const jam = new Date().toLocaleTimeString('id-ID');
+    status.innerHTML = `<span>${ikon('check')}Diperbarui pukul ${jam} · ${esc(jumlah())}</span>`;
+  });
 }
 
 (async () => {
@@ -242,9 +259,9 @@ async function muat(id) {
   $('tab').innerHTML = tampil.map((t) => `<button type="button" role="tab" data-tab="${t.id}" aria-controls="panel-${t.id}">${t.label}</button>`).join('');
   $('cetakLaporan').onclick = () => window.print();
   $('tab').addEventListener('click', (ev) => { const b = ev.target.closest('[data-tab]'); if (b) pilihTab(b.dataset.tab); });
-  $('filterPenjualan').addEventListener('submit', (ev) => { ev.preventDefault(); muat('penjualan'); });
-  $('filterMutasi').addEventListener('submit', (ev) => { ev.preventDefault(); muat('mutasi'); });
-  $('filterKartu').addEventListener('submit', (ev) => { ev.preventDefault(); muat('kartu'); });
+  pasangTampilkan('filterPenjualan', 'penjualan', () => (data.penjualan.ringkasan.transaksi ? `${data.penjualan.ringkasan.transaksi} transaksi` : 'tidak ada transaksi pada periode ini'));
+  pasangTampilkan('filterMutasi', 'mutasi', () => (data.mutasi.produk.length ? `${data.mutasi.produk.length} produk` : 'belum ada produk golongan ini'));
+  pasangTampilkan('filterKartu', 'kartu', () => (data.kartu?.baris.length ? `${data.kartu.baris.length} pergerakan` : 'belum ada pergerakan pada periode ini'));
   $('filterLot').addEventListener('submit', (ev) => { ev.preventDefault(); muat('lot'); });
   $('e-hari').addEventListener('change', () => muat('kedaluwarsa'));
   $('k-produk').addEventListener('change', () => muat('kartu'));
