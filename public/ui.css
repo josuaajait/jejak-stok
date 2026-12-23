@@ -406,6 +406,16 @@ td .batang { display: block; width: var(--lebar); height: 6px; margin: 4px 0 0 a
 .form-tambah { display: grid; gap: var(--space-xl) var(--space-lg); align-items: start; grid-template-columns: minmax(200px, 1fr) 110px 200px auto; }
 .form-tambah > .btn { margin-top: 27px; }
 .form-tambah > .alert { grid-column: 1 / -1; }
+.cari { position: relative; }
+.cari__daftar { position: absolute; z-index: 7; inset: calc(100% + 4px) 0 auto; max-height: 320px; margin: 0; padding: var(--space-md); overflow-y: auto; list-style: none; border: 1px solid var(--color-border); border-radius: var(--radius-kartu); background: var(--color-card); box-shadow: var(--bayangan-melayang); }
+.cari__daftar li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-lg); min-height: 44px; padding: var(--space-sm) var(--space-lg); border-radius: var(--radius); font-size: 15px; }
+.cari__daftar [role="option"] { cursor: pointer; }
+.cari__daftar [role="option"]:hover { background: var(--color-muted); }
+.cari__daftar [aria-selected="true"] { background: var(--color-primary-soft); color: var(--color-foreground); font-weight: 600; }
+.cari__stok { flex: none; font-size: 14px; color: var(--color-muted-foreground); }
+.cari__stok.is-habis { font-weight: 600; color: var(--color-destructive); }
+.jumlah-pesanan { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm) var(--space-lg); }
+.jumlah-pesanan .control { width: 112px; }
 .baris-struk { animation: muncul var(--durasi) ease-out; }
 .baris-struk:not(:last-child) { animation: none; }
 .baris-struk__kepala { grid-template-columns: minmax(0, 1fr) auto auto; align-items: start; gap: var(--space-lg); }

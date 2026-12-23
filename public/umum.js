@@ -236,6 +236,7 @@ export async function pasangAppbar({ aktif, saatBerubah }) {
 
   $('tombolKeluar').onclick = async () => {
     await api('POST', '/api/keluar', {});
+    sessionStorageSet('draf-kasir', ''); // draf struk bisa memuat data pasien
     location.href = '/masuk.html';
   };
   $('tombolMode').onclick = async () => {
@@ -305,8 +306,8 @@ export async function pasangAppbar({ aktif, saatBerubah }) {
   return sesi;
 }
 
-function sessionStorageGet(k) { try { return sessionStorage.getItem(k); } catch { return null; } }
-function sessionStorageSet(k, v) { try { sessionStorage.setItem(k, v); } catch { /* abaikan */ } }
+export function sessionStorageGet(k) { try { return sessionStorage.getItem(k); } catch { return null; } }
+export function sessionStorageSet(k, v) { try { sessionStorage.setItem(k, v); } catch { /* abaikan */ } }
 
 // Struk (harga, total, pembayaran, resep, retur) + rincian pengeluaran per kotak (kasir dan riwayat).
 export function htmlTransaksi(t) {

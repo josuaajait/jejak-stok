@@ -26,8 +26,12 @@
       </div>
       <form class="form-tambah" id="formTambah" novalidate>
         <div class="field">
-          <label class="field__label" for="f-produkId">Produk <kbd>F2</kbd></label>
-          <select class="control" id="f-produkId" aria-describedby="f-harga"></select>
+          <label class="field__label" for="f-produk">Produk <kbd>F2</kbd></label>
+          <div class="cari">
+            <input class="control" id="f-produk" type="text" role="combobox" aria-expanded="false" aria-controls="pilihanProduk" aria-autocomplete="list" aria-describedby="f-produk-msg f-harga" autocomplete="off" spellcheck="false" placeholder="Ketik nama obat">
+            <ul class="cari__daftar tersembunyi" id="pilihanProduk" role="listbox" aria-label="Produk"></ul>
+          </div>
+          <p class="field__msg" id="f-produk-msg" role="alert"></p>
           <p class="field__desc" id="f-harga"></p>
         </div>
         <div class="field">

@@ -1,10 +1,10 @@
 // Kasir: struk berisi banyak baris produk, masing-masing dengan rincian asal per kotak (P4–P6),
 // harga jual, resep untuk obat keras ke atas, pembayaran, dan retur sebagai transaksi pembalik.
 import { transaksi } from './db.js';
-import { GalatPengguna, ambilProduk, muatKotak, ambilTanggalSimulasi, tanggalValid } from './repo.js';
+import { GalatPengguna, ambilProduk, daftarProduk, muatKotak, ambilTanggalSimulasi, tanggalValid } from './repo.js';
 import {
   SATUAN, usulkanAlokasi, periksaRincian, terapkanRincian, kapasitas, alasanDilewati, bentukKemasan,
-  kembalikanKeKotak,
+  kembalikanKeKotak, totalButir,
 } from './domain/stok.js';
 
 export const WAJIB_RESEP = ['keras', 'oot', 'psikotropika', 'narkotika'];
@@ -58,14 +58,38 @@ function daftarBaris(masukan) {
   return [{ produkId: masukan?.produkId, jumlah: masukan?.jumlah, satuan: masukan?.satuan, rincian: masukan?.rincian }];
 }
 
+// Produk untuk pencarian kasir, beserta stok yang boleh dijual (bukan gudang, opname, atau kedaluwarsa).
+export function produkKasir(db) {
+  const tanggalSimulasi = ambilTanggalSimulasi(db);
+  return daftarProduk(db).map((p) => {
+    const layak = muatKotak(db, p.id).filter((k) => !alasanDilewati(k, p, { tanggalSimulasi }));
+    return { ...p, stok: {
+      strip: layak.reduce((n, k) => n + k.stripUtuh, 0),
+      butir: layak.reduce((n, k) => n + totalButir(k, p), 0),
+    } };
+  });
+}
+
+// Stok setelah dikurangi baris lain di struk yang sama. Rincian yang belum benar dilewati.
+function kurangiBarisLain(kotak, produk, sebelumnya, tanggalSimulasi) {
+  return (Array.isArray(sebelumnya) ? sebelumnya : []).reduce((sisa, b) => {
+    const { satuan } = b ?? {};
+    const rincian = normalRincian(b?.rincian);
+    const jumlah = Array.isArray(rincian) ? rincian.reduce((n, r) => n + r.jumlah, 0) : 0;
+    if (periksaRincian(sisa, produk, { satuan, jumlah, tanggalSimulasi, rincian }).length) return sisa;
+    return terapkanRincian(sisa, produk, { satuan, rincian, waktu: new Date().toISOString() }).kotakSesudah;
+  }, kotak);
+}
+
 // P4: usulan FEFO satu baris tanpa menulis apa pun.
+// sebelumnya: [{ satuan, rincian }] baris produk yang sama di atas baris ini.
 export function usulan(db, masukan) {
   periksaPesanan(masukan ?? {});
-  const { produkId, jumlah, satuan } = masukan;
+  const { produkId, jumlah, satuan, sebelumnya } = masukan;
   const produk = ambilProduk(db, produkId);
   periksaEcer(produk, satuan);
-  const kotak = muatKotak(db, produkId);
   const tanggalSimulasi = ambilTanggalSimulasi(db);
+  const kotak = kurangiBarisLain(muatKotak(db, produkId), produk, sebelumnya, tanggalSimulasi);
   const u = usulkanAlokasi(kotak, produk, { satuan, jumlah, tanggalSimulasi });
   return {
     produk, jumlah, satuan, tanggalSimulasi,

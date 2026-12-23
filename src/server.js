@@ -19,7 +19,7 @@ import { SKENARIO, muatSkenario } from './skenario.js';
 import { totalButir, layak } from './domain/stok.js';
 import { muatKotak } from './repo.js';
 import {
-  usulan, pratinjau, simpanPenjualan, ambilPenjualan, daftarPenjualan, returPenjualan, METODE_BAYAR, WAJIB_RESEP,
+  usulan, pratinjau, simpanPenjualan, ambilPenjualan, daftarPenjualan, returPenjualan, METODE_BAYAR, WAJIB_RESEP, produkKasir,
 } from './kasir.js';
 import { BANK_SOAL, buatLatihan, lihatLatihan, jawabLatihan } from './latihan.js';
 import {
@@ -232,6 +232,7 @@ export function buatApp({ dataDir }) {
     }, { sandbox: true }],
 
     /* ---------- Kasir ---------- */
+    ['GET', '/api/kasir/produk', 'penjualan', ({ db }) => produkKasir(db)],
     ['POST', '/api/kasir/usulan', 'penjualan', async ({ req, db }) => usulan(db, await bacaJson(req))],
     ['POST', '/api/kasir/pratinjau', 'penjualan', async ({ req, db }) => pratinjau(db, await bacaJson(req))],
     ['POST', '/api/penjualan', 'penjualan', async ({ req, db, sesi, catat }) => {
