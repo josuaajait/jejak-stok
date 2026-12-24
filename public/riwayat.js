@@ -6,11 +6,22 @@ let sesi = null;
 
 const pesanGagal = (e) => `<div class="alert alert--galat" role="alert">${ikon('x')}<span>${esc(e.status ? e.message : 'Tidak bisa dimuat. Periksa apakah aplikasi masih berjalan, lalu muat ulang halaman.')}</span></div>`;
 
+const BATAS = 200; // sama dengan daftarPenjualan di server
+let giliran = 0;
 async function muatDaftar() {
+  const saring = new URLSearchParams(Object.entries({ cari: $('c-teks').value.trim(), dari: $('c-dari').value, sampai: $('c-sampai').value }).filter(([, v]) => v));
+  const disaring = saring.size > 0;
+  const ini = giliran += 1; // jawaban pencarian lama tidak menimpa yang baru
+  $('hapusCari').classList.toggle('tersembunyi', !disaring);
   let daftar;
   try {
-    daftar = await api('GET', '/api/penjualan');
+    daftar = await api('GET', `/api/penjualan?${saring}`);
+    if (ini !== giliran) return;
+    $('ketDaftar').textContent = daftar.length === BATAS ? `Menampilkan ${BATAS} struk terbaru. Persempit tanggalnya untuk melihat yang lebih lama.`
+      : disaring && daftar.length ? `${daftar.length} struk ditemukan.` : '';
   } catch (e) {
+    if (ini !== giliran) return;
+    $('ketDaftar').textContent = '';
     $('daftar').innerHTML = `<tr><td colspan="3" class="empty">${pesanGagal(e)}</td></tr>`;
     return;
   }
@@ -22,6 +33,7 @@ async function muatDaftar() {
         <td data-label="Isi"><span>${esc(t.isi ?? '—')}</span><span class="sub data">Dari ${esc(t.asal ?? '—')}</span></td>
         <td class="num" data-label="Total"><b>${rupiah(t.total)}</b>${t.status === 'diretur' ? '<span class="sub"><span class="badge badge--disisihkan">Diretur</span></span>' : ''}${t.dicatatOleh ? `<span class="sub riwayat__petugas">${esc(t.dicatatOleh)}</span>` : ''}</td>
       </tr>`).join('')
+    : disaring ? '<tr><td colspan="3" class="empty">Tidak ada struk yang cocok. Periksa ejaan atau longgarkan tanggalnya.</td></tr>'
     : `<tr><td colspan="3" class="empty"><div class="kosong-besar">${ilustrasi('struk')}<b>Belum ada penjualan</b><p>Struk yang disimpan di Kasir muncul di sini.</p></div></td></tr>`;
 }
 
@@ -78,6 +90,9 @@ $('daftar').addEventListener('click', (ev) => {
   ev.preventDefault();
   pilih(tr.dataset.nomor);
 });
+
+$('formCari').addEventListener('submit', (ev) => { ev.preventDefault(); muatDaftar(); });
+$('hapusCari').onclick = () => { $('formCari').reset(); $('c-teks').focus(); muatDaftar(); };
 
 window.addEventListener('popstate', async () => {
   terpilih = new URLSearchParams(location.search).get('nomor');

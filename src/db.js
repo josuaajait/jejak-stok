@@ -114,6 +114,22 @@ CREATE TABLE IF NOT EXISTS faktur (
   UNIQUE (pemasok_id, nomor)
 );
 
+-- Koreksi salah ketik faktur. Kotak baru berubah setelah disetujui orang lain.
+CREATE TABLE IF NOT EXISTS koreksi_faktur (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  faktur_id     INTEGER NOT NULL REFERENCES faktur(id),
+  penanda_json  TEXT    NOT NULL,
+  sebelum_json  TEXT    NOT NULL,
+  sesudah_json  TEXT    NOT NULL,
+  alasan        TEXT    NOT NULL,
+  status        TEXT    NOT NULL DEFAULT 'menunggu' CHECK (status IN ('menunggu', 'disetujui', 'ditolak')),
+  diajukan_pada TEXT    NOT NULL,
+  diajukan_id   INTEGER NOT NULL,
+  diajukan_nama TEXT    NOT NULL,
+  diputus_pada  TEXT,
+  diputus_nama  TEXT
+);
+
 -- Fase 3: mutasi stok di luar jual-beli (penyesuaian opname, pindah lokasi, retur pemasok, pemusnahan).
 -- butir bertanda: + menambah, - mengurangi, 0 untuk pindah lokasi. Dibaca kartu stok dan laporan mutasi.
 CREATE TABLE IF NOT EXISTS mutasi_stok (
@@ -334,6 +350,7 @@ export function bukaDb(path = 'data/jejakstok.db') {
   // v2 fase 2: harga (rupiah bulat). Harga beli per kotak; harga jual per kemasan tengah dan per satuan terkecil.
   tambahKolomBila(db, 'kotak', 'harga_beli', 'INTEGER NOT NULL DEFAULT 0');
   tambahKolomBila(db, 'kotak', 'faktur_id', 'INTEGER');
+  tambahKolomBila(db, 'faktur', 'sp_id', 'INTEGER');
   tambahKolomBila(db, 'produk', 'harga_jual_strip', 'INTEGER NOT NULL DEFAULT 0');
   tambahKolomBila(db, 'produk', 'harga_jual_butir', 'INTEGER NOT NULL DEFAULT 0');
   migrasiPenjualanBerbaris(db);
@@ -355,6 +372,7 @@ export function bukaDb(path = 'data/jejakstok.db') {
     CREATE INDEX IF NOT EXISTS idx_rincian_baris ON rincian_penjualan(baris_id);
     CREATE INDEX IF NOT EXISTS idx_rincian_kotak ON rincian_penjualan(kotak_id);
     CREATE INDEX IF NOT EXISTS idx_kotak_produk ON kotak(produk_id);
+    CREATE INDEX IF NOT EXISTS idx_kotak_faktur ON kotak(faktur_id);
     CREATE INDEX IF NOT EXISTS idx_kotak_rak ON kotak(rak);
     CREATE INDEX IF NOT EXISTS idx_strip_kotak ON strip_terbuka(kotak_id);
     CREATE INDEX IF NOT EXISTS idx_mutasi_produk ON mutasi_stok(produk_id);

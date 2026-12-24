@@ -1,10 +1,10 @@
 // Kasir: struk berisi banyak baris produk, masing-masing dengan rincian asal per kotak (P4–P6),
 // harga jual, resep untuk obat keras ke atas, pembayaran, dan retur sebagai transaksi pembalik.
 import { transaksi } from './db.js';
-import { GalatPengguna, ambilProduk, muatKotak, ambilTanggalSimulasi, tanggalValid } from './repo.js';
+import { GalatPengguna, ambilProduk, daftarProduk, muatKotak, ambilTanggalSimulasi, tanggalValid } from './repo.js';
 import {
   SATUAN, usulkanAlokasi, periksaRincian, terapkanRincian, kapasitas, alasanDilewati, bentukKemasan,
-  kembalikanKeKotak,
+  kembalikanKeKotak, totalButir,
 } from './domain/stok.js';
 
 export const WAJIB_RESEP = ['keras', 'oot', 'psikotropika', 'narkotika'];
@@ -58,14 +58,38 @@ function daftarBaris(masukan) {
   return [{ produkId: masukan?.produkId, jumlah: masukan?.jumlah, satuan: masukan?.satuan, rincian: masukan?.rincian }];
 }
 
+// Produk untuk pencarian kasir, beserta stok yang boleh dijual (bukan gudang, opname, atau kedaluwarsa).
+export function produkKasir(db) {
+  const tanggalSimulasi = ambilTanggalSimulasi(db);
+  return daftarProduk(db).map((p) => {
+    const layak = muatKotak(db, p.id).filter((k) => !alasanDilewati(k, p, { tanggalSimulasi }));
+    return { ...p, stok: {
+      strip: layak.reduce((n, k) => n + k.stripUtuh, 0),
+      butir: layak.reduce((n, k) => n + totalButir(k, p), 0),
+    } };
+  });
+}
+
+// Stok setelah dikurangi baris lain di struk yang sama. Rincian yang belum benar dilewati.
+function kurangiBarisLain(kotak, produk, sebelumnya, tanggalSimulasi) {
+  return (Array.isArray(sebelumnya) ? sebelumnya : []).reduce((sisa, b) => {
+    const { satuan } = b ?? {};
+    const rincian = normalRincian(b?.rincian);
+    const jumlah = Array.isArray(rincian) ? rincian.reduce((n, r) => n + r.jumlah, 0) : 0;
+    if (periksaRincian(sisa, produk, { satuan, jumlah, tanggalSimulasi, rincian }).length) return sisa;
+    return terapkanRincian(sisa, produk, { satuan, rincian, waktu: new Date().toISOString() }).kotakSesudah;
+  }, kotak);
+}
+
 // P4: usulan FEFO satu baris tanpa menulis apa pun.
+// sebelumnya: [{ satuan, rincian }] baris produk yang sama di atas baris ini.
 export function usulan(db, masukan) {
   periksaPesanan(masukan ?? {});
-  const { produkId, jumlah, satuan } = masukan;
+  const { produkId, jumlah, satuan, sebelumnya } = masukan;
   const produk = ambilProduk(db, produkId);
   periksaEcer(produk, satuan);
-  const kotak = muatKotak(db, produkId);
   const tanggalSimulasi = ambilTanggalSimulasi(db);
+  const kotak = kurangiBarisLain(muatKotak(db, produkId), produk, sebelumnya, tanggalSimulasi);
   const u = usulkanAlokasi(kotak, produk, { satuan, jumlah, tanggalSimulasi });
   return {
     produk, jumlah, satuan, tanggalSimulasi,
@@ -326,7 +350,25 @@ export function ambilPenjualan(db, nomor) {
   };
 }
 
-export function daftarPenjualan(db) {
+// Tanpa saringan: 200 struk terbaru. Teks dicari di nomor struk, nama obat, lot, dan penanda kotak.
+export function daftarPenjualan(db, { cari = '', dari, sampai } = {}) {
+  for (const [kolom, t] of [['dari', dari], ['sampai', sampai]]) {
+    if (t && !tanggalValid(t)) throw new GalatPengguna(400, 'Tanggal tidak valid', [{ kolom, pesan: 'Tanggal tidak valid' }]);
+  }
+  if (dari && sampai && dari > sampai) throw new GalatPengguna(400, 'Tanggal awal harus sebelum atau sama dengan tanggal akhir', [{ kolom: 'dari', pesan: 'Tanggal awal melewati tanggal akhir' }]);
+  // disimpan_pada berupa UTC, sedangkan tanggal yang dipilih adalah tanggal setempat.
+  const awalHari = (ymd, tambah = 0) => { const d = new Date(`${ymd}T00:00:00`); d.setDate(d.getDate() + tambah); return d.toISOString(); };
+  const syarat = [];
+  const nilai = [];
+  if (dari) { syarat.push('p.disimpan_pada >= ?'); nilai.push(awalHari(dari)); }
+  if (sampai) { syarat.push('p.disimpan_pada < ?'); nilai.push(awalHari(sampai, 1)); }
+  const kata = cari.trim().toLowerCase();
+  if (kata) {
+    syarat.push(`(instr(lower(p.nomor), ?) OR EXISTS (
+      SELECT 1 FROM baris_penjualan b JOIN produk pr ON pr.id = b.produk_id JOIN rincian_penjualan r ON r.baris_id = b.id
+      WHERE b.penjualan_id = p.id AND (instr(lower(pr.nama), ?) OR instr(lower(pr.nama_generik), ?) OR instr(lower(r.lot), ?) OR instr(lower(r.penanda_kotak), ?))))`);
+    nilai.push(kata, kata, kata, kata, kata);
+  }
   return db.prepare(`
     SELECT p.nomor, p.disimpan_pada, p.total, p.status, p.dicatat_nama,
       (SELECT group_concat(x, ', ') FROM (
@@ -334,7 +376,7 @@ export function daftarPenjualan(db) {
         FROM baris_penjualan b JOIN produk pr ON pr.id = b.produk_id WHERE b.penjualan_id = p.id ORDER BY b.urutan)) AS isi,
       (SELECT group_concat(penanda_kotak || ' ' || r.jumlah, ', ') FROM rincian_penjualan r
         JOIN baris_penjualan b ON b.id = r.baris_id WHERE b.penjualan_id = p.id) AS asal
-    FROM penjualan p ORDER BY p.id DESC LIMIT 200`).all()
+    FROM penjualan p ${syarat.length ? `WHERE ${syarat.join(' AND ')}` : ''} ORDER BY p.id DESC LIMIT 200`).all(...nilai)
     .map((r) => ({
       nomor: r.nomor, disimpanPada: r.disimpan_pada, total: r.total, status: r.status,
       isi: r.isi, asal: r.asal, dicatatOleh: r.dicatat_nama,

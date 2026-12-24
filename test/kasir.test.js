@@ -194,3 +194,30 @@ test('penelusuran: dari nomor transaksi ke rincian kotak, lot, rak, dan waktu si
   assert.ok(t.isi.disimpanPada);
   assert.equal((await api('GET', '/api/penjualan/TRX-99999')).status, 404);
 });
+
+test('produk yang sama dua kali di struk: usulan kedua memperhitungkan baris pertama', async () => {
+  const id = await muat('U2'); // B 2 strip, A 5 strip
+  const minta = (jumlah, sebelumnya) => api('POST', '/api/kasir/usulan', { produkId: id, jumlah, satuan: 'strip', sebelumnya }).then((r) => r.isi);
+  const pertama = [{ satuan: 'strip', rincian: [{ penanda: 'B', jumlah: 2 }] }];
+
+  const u = await minta(3, pertama);
+  assert.deepEqual(ringkas(u.rincian), [['A', 3]]);
+  assert.equal(u.sumber.find((k) => k.penanda === 'B').bisaDipilih, false);
+  assert.equal((await minta(6, pertama)).kurang, 1);
+
+  const r = await api('POST', '/api/kasir/pratinjau', { baris: [
+    { produkId: id, jumlah: 2, ...pertama[0] },
+    { produkId: id, jumlah: 3, satuan: 'strip', rincian: u.rincian },
+  ] });
+  assert.equal(r.isi.siap, true, 'usulan kedua bisa langsung disimpan');
+
+  // Isian rusak dilewati, bukan menjatuhkan permintaan; stok tersimpan tidak berubah.
+  assert.deepEqual(ringkas((await minta(2, [null, { satuan: 'strip', rincian: [null] }, { rincian: 'x' }])).rincian), [['B', 2]]);
+  assert.equal((await saldo(id)).B.stripUtuh, 2);
+});
+
+test('pencarian kasir hanya menghitung stok yang layak jual', async () => {
+  const id = await muat('U9'); // B sudah kedaluwarsa, A 1 strip utuh
+  const p = (await api('GET', '/api/kasir/produk')).isi.find((x) => x.id === id);
+  assert.deepEqual(p.stok, { strip: 1, butir: 10 });
+});
