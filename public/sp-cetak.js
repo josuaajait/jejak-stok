@@ -17,11 +17,12 @@ function terbilang(n) {
 }
 
 const id = new URLSearchParams(location.search).get('id');
-const [profil, sp] = await Promise.all([api('GET', '/api/profil'), api('GET', `/api/sp/${encodeURIComponent(id)}`)]);
+const [sesi, profil, sp] = await Promise.all([api('GET', '/api/sesi'), api('GET', '/api/profil'), api('GET', `/api/sp/${encodeURIComponent(id)}`)]);
 const diawasi = ['psikotropika', 'narkotika'].includes(sp.jenis);
 const judul = { reguler: 'SURAT PESANAN', oot: 'SURAT PESANAN OBAT-OBAT TERTENTU', psikotropika: 'SURAT PESANAN PSIKOTROPIKA', narkotika: 'SURAT PESANAN NARKOTIKA' }[sp.jenis];
 document.title = `${sp.nomor} ${sp.pemasok.nama}`;
 document.getElementById('sp').innerHTML = `
+  ${sesi.mode === 'sandbox' ? '<p class="cap">SANDBOX - BUKAN SURAT PESANAN ASLI</p>' : ''}
   ${sp.status === 'draf' ? '<p class="draf">DRAF — belum ditandatangani</p>' : ''}
   <div class="kop"><b>${esc(profil.nama || 'Apotek')}</b><br>${esc(profil.alamat)}${profil.telepon ? ` · Telp ${esc(profil.telepon)}` : ''}${profil.nomorSia ? `<br>SIA ${esc(profil.nomorSia)}` : ''}</div>
   <h1>${judul}</h1>

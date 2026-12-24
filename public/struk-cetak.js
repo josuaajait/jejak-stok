@@ -5,11 +5,12 @@ document.getElementById('cetak').onclick = () => window.print();
 document.getElementById('tutup').onclick = () => window.close();
 
 const q = new URLSearchParams(location.search);
-const [profil, t] = await Promise.all([api('GET', '/api/profil'), api('GET', `/api/penjualan/${encodeURIComponent(q.get('nomor'))}`)]);
+const [sesi, profil, t] = await Promise.all([api('GET', '/api/sesi'), api('GET', '/api/profil'), api('GET', `/api/penjualan/${encodeURIComponent(q.get('nomor'))}`)]);
 document.documentElement.style.setProperty('--lebar', `${profil.lebarStruk}mm`);
 const metode = { tunai: 'Tunai', nontunai: 'Non-tunai' }[t.metodeBayar] ?? t.metodeBayar;
 document.title = `Struk ${t.nomor}`;
 document.getElementById('struk').innerHTML = `
+  ${sesi.mode === 'sandbox' ? '<div class="cap">SANDBOX - BUKAN STRUK ASLI</div>' : ''}
   <div class="tengah">
     <div class="nama">${esc(profil.nama || 'Apotek')}</div>
     ${profil.alamat ? `<div>${esc(profil.alamat)}</div>` : ''}
@@ -19,7 +20,7 @@ document.getElementById('struk').innerHTML = `
   <div class="garis"></div>
   <div class="baris"><span>${esc(t.nomor)}</span><span>${esc(formatWaktu(t.disimpanPada))}</span></div>
   ${t.dicatatOleh ? `<div>Kasir: ${esc(t.dicatatOleh)}</div>` : ''}
-  ${t.status === 'diretur' ? '<div class="diretur">DIRETUR / BATAL</div>' : ''}
+  ${t.status === 'diretur' ? '<div class="cap">DIRETUR / BATAL</div>' : ''}
   <div class="garis"></div>
   ${t.struk.map((b) => `<div class="item"><div>${esc(b.produk)}</div>
     <div class="baris"><span>${b.jumlah} ${esc(b.satuanLabel)} x ${rupiah(b.hargaSatuan)}</span><span>${rupiah(b.subtotal)}</span></div></div>`).join('')}
