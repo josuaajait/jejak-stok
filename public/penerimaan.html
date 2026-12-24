@@ -23,6 +23,7 @@
       <p class="card__desc">Setiap kemasan besar mendapat penanda otomatis. Tulis penanda itu di kotak fisik sebelum disimpan di rak.</p>
     </div>
     <form class="card__body form" id="formFaktur" novalidate>
+      <div class="alert alert--info tersembunyi" id="dariSp"></div>
       <div class="form-baris">
         <div class="field">
           <label class="field__label" for="f-pemasok">Pemasok (PBF)</label>
@@ -87,11 +88,46 @@
     </div>
   </section>
 
+  <section class="card tersembunyi" id="kartuKoreksi" aria-labelledby="judulKoreksi">
+    <div class="card__header">
+      <h2 class="card__title" id="judulKoreksi" tabindex="-1">Koreksi faktur</h2>
+      <p class="card__desc">Lihat kotak fisiknya dulu. Data baru berlaku setelah disetujui Apoteker atau Admin lain. Struk yang sudah terjual tidak berubah.</p>
+    </div>
+    <form class="card__body form" id="formKoreksi" novalidate>
+      <div class="field"><label class="field__label" for="k-barang">Barang yang salah</label>
+        <select class="control" id="k-barang"></select><p class="field__desc" id="k-penanda"></p></div>
+      <div class="form-baris">
+        <div class="field"><label class="field__label" for="k-lot">Lot / batch</label>
+          <input class="control data" id="k-lot" data-kolom="lot" autocomplete="off"><p class="field__msg" data-msg="lot"></p></div>
+        <div class="field"><label class="field__label" for="k-ed">Kedaluwarsa</label>
+          <input class="control data" type="date" id="k-ed" data-kolom="kedaluwarsa"><p class="field__msg" data-msg="kedaluwarsa"></p></div>
+        <div class="field"><label class="field__label" for="k-harga">Harga beli / kemasan</label>
+          <input class="control data" type="number" min="0" step="100" inputmode="numeric" id="k-harga" data-kolom="hargaBeli"><p class="field__msg" data-msg="hargaBeli"></p></div>
+      </div>
+      <div class="field"><label class="field__label" for="k-alasan">Alasan</label>
+        <input class="control" id="k-alasan" data-kolom="alasan" autocomplete="off"><p class="field__msg" data-msg="alasan"></p></div>
+      <div class="alert" id="galatKoreksi" role="alert"></div>
+      <div class="aksi">
+        <button type="submit" class="btn btn--primary">Ajukan koreksi</button>
+        <button type="button" class="btn btn--outline" id="tutupKoreksi">Tutup</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="card tersembunyi" id="kartuDaftarKoreksi" aria-labelledby="judulDaftarKoreksi">
+    <div class="card__header"><h2 class="card__title" id="judulDaftarKoreksi" tabindex="-1">Koreksi yang diajukan</h2></div>
+    <div class="alert" id="pesanKoreksi" role="status" aria-live="polite"></div>
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th scope="col">Barang</th><th scope="col">Perubahan</th><th scope="col">Alasan</th><th scope="col">Status</th><th scope="col"></th></tr></thead>
+      <tbody id="daftarKoreksi"></tbody>
+    </table></div>
+  </section>
+
   <section class="card" aria-labelledby="judulDaftar">
     <div class="card__header"><h2 class="card__title" id="judulDaftar">Faktur tercatat</h2></div>
     <div class="table-wrap">
       <table class="table">
-        <thead><tr><th scope="col">Faktur</th><th scope="col">Pemasok</th><th scope="col" class="num">Kemasan</th><th scope="col" class="num">Total</th><th scope="col">Dicatat</th></tr></thead>
+        <thead><tr><th scope="col">Faktur</th><th scope="col">Pemasok</th><th scope="col" class="num">Kemasan</th><th scope="col" class="num">Total</th><th scope="col">Dicatat</th><th scope="col"></th></tr></thead>
         <tbody id="daftarFaktur"></tbody>
       </table>
     </div>

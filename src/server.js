@@ -8,7 +8,7 @@ import {
   GalatPengguna, daftarProduk, tambahProduk, terimaKotak, lihatRak,
   ambilTanggalSimulasi, aturTanggalSimulasi, daftarLokasi, tambahLokasi, LABEL_GOLONGAN, JENIS_LOKASI, ubahProduk,
 } from './repo.js';
-import { daftarPemasok, tambahPemasok, simpanFaktur, daftarFaktur, ambilFaktur } from './faktur.js';
+import { daftarPemasok, tambahPemasok, simpanFaktur, daftarFaktur, ambilFaktur, daftarKoreksi, ajukanKoreksi, putuskanKoreksi } from './faktur.js';
 import { laporanPenjualan, laporanKedaluwarsa, laporanPersediaan, kartuStok, laporanMutasi, telusurLot } from './laporan.js';
 import { daftarSp, ambilSp, buatSp, spDariDefekta, ubahStatusSp, JENIS_SP } from './sp.js';
 import {
@@ -204,8 +204,19 @@ export function buatApp({ dataDir }) {
     ['GET', /^\/api\/faktur\/(\d+)$/, 'penerimaan', ({ db, cocok }) => ambilFaktur(db, Number(cocok[1]))],
     ['POST', '/api/faktur', 'penerimaan', async ({ req, db, sesi, catat }) => {
       const f = simpanFaktur(db, await bacaJson(req), sesi.pengguna);
-      catat('terima faktur', { faktur: f.nomor, total: f.total, kotak: f.baris.flatMap((b) => b.penanda) });
+      catat('terima faktur', { faktur: f.nomor, total: f.total, kotak: f.baris.flatMap((b) => b.penanda), ...(f.sp && { sp: f.sp.nomor }) });
       return new Dibuat(f);
+    }],
+    ['GET', '/api/koreksi', 'penerimaan', ({ db }) => daftarKoreksi(db)],
+    ['POST', /^\/api\/faktur\/(\d+)\/koreksi$/, 'penerimaan', async ({ req, db, sesi, cocok, catat }) => {
+      const c = ajukanKoreksi(db, Number(cocok[1]), await bacaJson(req), sesi.pengguna);
+      catat('ajukan koreksi faktur', { faktur: c.faktur, kotak: c.penanda, sebelum: c.sebelum, sesudah: c.sesudah, alasan: c.alasan });
+      return new Dibuat(c);
+    }],
+    ['POST', /^\/api\/koreksi\/(\d+)\/(setujui|tolak)$/, 'setujui', ({ db, sesi, cocok, catat }) => {
+      const c = putuskanKoreksi(db, Number(cocok[1]), cocok[2] === 'setujui', sesi.pengguna);
+      catat(`${cocok[2]} koreksi faktur`, { faktur: c.faktur, kotak: c.penanda, sebelum: c.sebelum, sesudah: c.sesudah, diajukanOleh: c.diajukanOleh });
+      return c;
     }],
 
     /* ---------- Rak dan penerimaan ---------- */
@@ -241,7 +252,9 @@ export function buatApp({ dataDir }) {
       catat('simpan penjualan', { nomor: hasil.nomor, struk: hasil.struk, asal: hasil.rincian.map((r) => `${r.penanda} ${r.jumlah}`) });
       return new Dibuat(hasil);
     }],
-    ['GET', '/api/penjualan', 'lihat', ({ db }) => daftarPenjualan(db)],
+    ['GET', '/api/penjualan', 'lihat', ({ db, url }) => daftarPenjualan(db, {
+      cari: url.searchParams.get('cari') ?? '', dari: url.searchParams.get('dari') || undefined, sampai: url.searchParams.get('sampai') || undefined,
+    })],
     ['GET', /^\/api\/penjualan\/([\w-]+)$/, 'lihat', ({ db, cocok }) => ambilPenjualan(db, cocok[1])],
     ['POST', /^\/api\/penjualan\/([\w-]+)\/retur$/, 'retur', async ({ req, db, sesi, cocok, catat }) => {
       const masukan = await bacaJson(req);

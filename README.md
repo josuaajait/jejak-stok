@@ -8,6 +8,7 @@ Apotek membeli obat per kotak, tetapi menjualnya per strip atau butir. JejakStok
 
 **Master data dan penerimaan**
 - Katalog produk dengan konversi kemasan per produk (kotak → strip → butir, kotak → botol, atau satuan tunggal), golongan obat, stok minimum, dan harga.
+- Koreksi lot, kedaluwarsa, dan harga beli faktur, yang baru berlaku setelah disetujui Apoteker atau Admin lain.
 - Banyak lokasi: rak, etalase, gudang, dan lemari khusus narkotika/psikotropika.
 - Penerimaan per faktur pemasok (PBF) dengan banyak baris. Setiap kotak mendapat penanda sendiri (`K00001`, dst.) dan ada peringatan bila kedaluwarsanya sudah dekat.
 
@@ -22,7 +23,7 @@ Apotek membeli obat per kotak, tetapi menjualnya per strip atau butir. JejakStok
 - Telusur lot untuk penarikan obat: sisa stok, lokasi, pemasok, dan struk yang memuat lot itu.
 - Stok opname per lokasi dengan lembar hitung buta dan persetujuan apoteker.
 - Pindah lokasi, retur ke pemasok, dan berita acara pemusnahan.
-- Surat pesanan (reguler, OOT, psikotropika, narkotika) dari daftar defekta atau dibuat manual.
+- Surat pesanan (reguler, OOT, psikotropika, narkotika) dari daftar defekta atau dibuat manual. Barang yang datang dicatat sebagai faktur dari SP, dengan jumlah yang dihitung sendiri.
 
 **Laporan** (semua bisa diunduh sebagai CSV atau Excel; berkas dari sandbox berawalan `SANDBOX-`)
 - Penjualan, HPP, dan laba kotor per hari, produk, petugas, dan metode bayar.
@@ -80,6 +81,19 @@ npm run pulihkan-sandi -- <username> [--data <folder>]
 ```
 
 Perintah ini mencetak sandi sementara yang wajib diganti saat masuk, dan tindakannya tercatat di jejak audit.
+
+### Memulihkan cadangan
+
+Ini bukan tombol undo. Semua transaksi **dan jejak audit** setelah cadangan dibuat akan hilang. Pakai hanya bila data rusak atau komputer diganti. Untuk salah transaksi pakai Retur, untuk salah faktur pakai Koreksi.
+
+1. Hentikan JejakStok (`Ctrl+C` di terminalnya).
+2. Di folder `data/`, ganti nama `utama.db` menjadi `utama-sebelum-pulih.db`. **Jangan dihapus**, karena inilah satu-satunya salinan transaksi terbaru.
+3. Bila ada `utama.db-journal`, `utama.db-wal`, atau `utama.db-shm`, pindahkan juga ke luar folder `data/`. Bila tertinggal, berkas itu bisa merusak data yang dipulihkan.
+4. **Salin** (bukan pindahkan) cadangan yang dipilih dari `data/cadangan/` atau folder cadangan kedua ke `data/`, lalu beri nama `utama.db`.
+5. Jalankan `npm start`, masuk, lalu periksa struk terakhir di Riwayat.
+6. Catat ulang transaksi yang hilang dan lakukan stok opname, karena isi rak sudah berbeda dari data.
+
+Simpan catatan tertulis tentang siapa yang memulihkan, kapan, dan alasannya, sebab jejak audit ikut mundur.
 
 ## Pemecahan masalah
 

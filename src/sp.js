@@ -11,26 +11,33 @@ const PERALIHAN = { draf: ['dikirim', 'batal'], dikirim: ['diterima', 'batal'], 
 export const jenisSpDari = (golongan) => (['oot', 'psikotropika', 'narkotika'].includes(golongan) ? golongan : 'reguler');
 const teks = (v) => (typeof v === 'string' ? v.trim() : '');
 
-function barisSp(r) {
+// Kemasan yang sudah datang per SP dan produk, dihitung dari faktur yang dicatat untuk SP itu.
+function sudahDiterima(db) {
+  return new Map(db.prepare(`
+    SELECT f.sp_id || ':' || k.produk_id AS kunci, COUNT(*) AS n FROM faktur f JOIN kotak k ON k.faktur_id = f.id
+    WHERE f.sp_id IS NOT NULL GROUP BY f.sp_id, k.produk_id`).all().map((r) => [r.kunci, r.n]));
+}
+
+const barisSp = (diterima) => (r) => {
   return {
     id: r.id, nomor: r.nomor, jenis: r.jenis, jenisLabel: JENIS_SP[r.jenis], tanggal: r.tanggal, status: r.status,
     pemasok: { id: r.pemasok_id, nama: r.pemasok_nama, alamat: r.pemasok_alamat, telepon: r.pemasok_telepon },
-    baris: JSON.parse(r.baris_json), catatan: r.catatan, dibuatPada: r.dibuat_pada, dibuatOleh: r.dibuat_nama,
+    baris: JSON.parse(r.baris_json).map((b) => ({ ...b, diterima: diterima.get(`${r.id}:${b.produkId}`) ?? 0 })), catatan: r.catatan, dibuatPada: r.dibuat_pada, dibuatOleh: r.dibuat_nama,
     diubahPada: r.diubah_pada, diubahOleh: r.diubah_nama,
   };
-}
+};
 
 const PILIH = `SELECT s.*, p.nama AS pemasok_nama, p.alamat AS pemasok_alamat, p.telepon AS pemasok_telepon
   FROM surat_pesanan s JOIN pemasok p ON p.id = s.pemasok_id`;
 
 export function daftarSp(db) {
-  return db.prepare(`${PILIH} ORDER BY s.id DESC LIMIT 200`).all().map(barisSp);
+  return db.prepare(`${PILIH} ORDER BY s.id DESC LIMIT 200`).all().map(barisSp(sudahDiterima(db)));
 }
 
 export function ambilSp(db, id) {
   const r = db.prepare(`${PILIH} WHERE s.id = ?`).get(id);
   if (!r) throw new GalatPengguna(404, 'Surat pesanan tidak ditemukan');
-  return barisSp(r);
+  return barisSp(sudahDiterima(db))(r);
 }
 
 function sisipkan(db, { pemasokId, tanggal, jenis, baris, catatan }, oleh) {

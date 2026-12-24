@@ -62,7 +62,7 @@ export function muatSkenario(db, nama) {
   const kosongkan = () => {
     db.exec(`DELETE FROM opname_baris; DELETE FROM opname; DELETE FROM mutasi_stok; DELETE FROM dokumen_keluar;
       DELETE FROM retur_penjualan; DELETE FROM rincian_penjualan; DELETE FROM baris_penjualan; DELETE FROM penjualan;
-      DELETE FROM strip_terbuka; DELETE FROM kotak; DELETE FROM faktur; DELETE FROM produk; DELETE FROM lokasi;
+      DELETE FROM strip_terbuka; DELETE FROM kotak; DELETE FROM koreksi_faktur; DELETE FROM surat_pesanan; DELETE FROM faktur; DELETE FROM produk; DELETE FROM lokasi;
       DELETE FROM sqlite_sequence WHERE name NOT IN ('audit', 'pemasok');`);
     db.prepare("UPDATE pengaturan SET nilai = ? WHERE kunci = 'tanggal_simulasi'").run(TANGGAL_SIMULASI_AWAL);
   };

@@ -22,6 +22,15 @@
       <h1 class="card__title" id="judulDaftar">Riwayat penjualan</h1>
       <p class="card__desc">Pilih nomor transaksi untuk menelusuri asal per kotak dan lot.</p>
     </div>
+    <form class="filter" id="formCari" role="search" novalidate>
+      <div class="field field--luas"><label class="field__label" for="c-teks">Cari nomor struk, obat, lot, atau kotak</label>
+        <input class="control" type="search" id="c-teks" autocomplete="off"></div>
+      <div class="field"><label class="field__label" for="c-dari">Dari</label><input class="control data" type="date" id="c-dari"></div>
+      <div class="field"><label class="field__label" for="c-sampai">Sampai</label><input class="control data" type="date" id="c-sampai"></div>
+      <button type="submit" class="btn btn--primary">Cari</button>
+      <button type="button" class="btn btn--outline tersembunyi" id="hapusCari">Hapus saringan</button>
+    </form>
+    <p class="field__desc" id="ketDaftar" role="status"></p>
     <div class="table-wrap">
       <table class="table">
         <thead><tr>

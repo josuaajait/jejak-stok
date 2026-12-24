@@ -350,7 +350,25 @@ export function ambilPenjualan(db, nomor) {
   };
 }
 
-export function daftarPenjualan(db) {
+// Tanpa saringan: 200 struk terbaru. Teks dicari di nomor struk, nama obat, lot, dan penanda kotak.
+export function daftarPenjualan(db, { cari = '', dari, sampai } = {}) {
+  for (const [kolom, t] of [['dari', dari], ['sampai', sampai]]) {
+    if (t && !tanggalValid(t)) throw new GalatPengguna(400, 'Tanggal tidak valid', [{ kolom, pesan: 'Tanggal tidak valid' }]);
+  }
+  if (dari && sampai && dari > sampai) throw new GalatPengguna(400, 'Tanggal awal harus sebelum atau sama dengan tanggal akhir', [{ kolom: 'dari', pesan: 'Tanggal awal melewati tanggal akhir' }]);
+  // disimpan_pada berupa UTC, sedangkan tanggal yang dipilih adalah tanggal setempat.
+  const awalHari = (ymd, tambah = 0) => { const d = new Date(`${ymd}T00:00:00`); d.setDate(d.getDate() + tambah); return d.toISOString(); };
+  const syarat = [];
+  const nilai = [];
+  if (dari) { syarat.push('p.disimpan_pada >= ?'); nilai.push(awalHari(dari)); }
+  if (sampai) { syarat.push('p.disimpan_pada < ?'); nilai.push(awalHari(sampai, 1)); }
+  const kata = cari.trim().toLowerCase();
+  if (kata) {
+    syarat.push(`(instr(lower(p.nomor), ?) OR EXISTS (
+      SELECT 1 FROM baris_penjualan b JOIN produk pr ON pr.id = b.produk_id JOIN rincian_penjualan r ON r.baris_id = b.id
+      WHERE b.penjualan_id = p.id AND (instr(lower(pr.nama), ?) OR instr(lower(pr.nama_generik), ?) OR instr(lower(r.lot), ?) OR instr(lower(r.penanda_kotak), ?))))`);
+    nilai.push(kata, kata, kata, kata, kata);
+  }
   return db.prepare(`
     SELECT p.nomor, p.disimpan_pada, p.total, p.status, p.dicatat_nama,
       (SELECT group_concat(x, ', ') FROM (
@@ -358,7 +376,7 @@ export function daftarPenjualan(db) {
         FROM baris_penjualan b JOIN produk pr ON pr.id = b.produk_id WHERE b.penjualan_id = p.id ORDER BY b.urutan)) AS isi,
       (SELECT group_concat(penanda_kotak || ' ' || r.jumlah, ', ') FROM rincian_penjualan r
         JOIN baris_penjualan b ON b.id = r.baris_id WHERE b.penjualan_id = p.id) AS asal
-    FROM penjualan p ORDER BY p.id DESC LIMIT 200`).all()
+    FROM penjualan p ${syarat.length ? `WHERE ${syarat.join(' AND ')}` : ''} ORDER BY p.id DESC LIMIT 200`).all(...nilai)
     .map((r) => ({
       nomor: r.nomor, disimpanPada: r.disimpan_pada, total: r.total, status: r.status,
       isi: r.isi, asal: r.asal, dicatatOleh: r.dicatat_nama,
